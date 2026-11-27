@@ -4,9 +4,13 @@
       <div>
         <q-btn flat dense no-caps icon="fas fa-arrow-left" label="Todos los libros" class="volver" to="/libros" />
         <h1>Libro de Clases · {{ curso?.nombre || '…' }} <span v-if="curso" class="anio">{{ curso.anio }}</span></h1>
+        <p v-if="curso?.colegio" class="colegio"><q-icon name="fas fa-school" /> {{ curso.colegio.nombre }} · RBD {{ curso.colegio.rbd }}<template v-if="curso.colegio.comuna"> · {{ curso.colegio.comuna }}</template></p>
         <p>Hojea el libro como uno físico: portada, identificación del curso y nómina con sus apoderados. Haz clic en un estudiante para ver su ficha.</p>
       </div>
       <div class="row q-gutter-sm">
+        <q-btn no-caps outline color="primary" icon="fas fa-rotate" label="Actualizar libro" :loading="actualizando" :disable="!curso" @click="cargar(true)">
+          <q-tooltip>Vuelve a compilar el libro con lo último registrado (asistencia RFID, leccionario, notas…)</q-tooltip>
+        </q-btn>
         <q-btn no-caps outline color="negative" icon="fas fa-file-pdf" label="Exportar PDF" :loading="exportando" :disable="!curso" @click="exportarPdf" />
         <q-btn no-caps flat icon="fas fa-chevron-left" label="Anterior" :disable="hoja === 0" @click="pasar(-1)" />
         <q-btn no-caps unelevated class="btnPrimary" icon-right="fas fa-chevron-right" label="Siguiente" :disable="hoja === hojas.length - 1" @click="pasar(1)" />
@@ -31,10 +35,11 @@
             </div>
           </div>
           <div class="frontCover">
-            <div class="eyebrow">ECOSISTEMA 3.0</div>
-            <h2>LIBRO DE<br>CLASES 3.0</h2>
+            <div class="eyebrow">LIBER</div>
+            <h2>LIBRO DE<br>CLASES</h2>
             <div class="v">{{ curso.nombre }} · {{ curso.anio }}</div>
             <div class="coverCard">
+              <div v-if="curso.colegio" class="coverLine">Establecimiento · {{ curso.colegio.nombre }} · RBD {{ curso.colegio.rbd }}</div>
               <div class="coverLine">Curso · {{ curso.nombre }} · Año {{ curso.anio }}</div>
               <div class="coverLine">Profesor(a) jefe · {{ curso.profesor_jefe?.name || 'Sin asignar' }}</div>
               <div class="coverLine">Matrícula · {{ activas.length }} estudiantes</div>
@@ -46,9 +51,14 @@
         <!-- Identificación del curso + asignaturas -->
         <div v-else-if="actual.tipo === 'datos'" class="spread">
           <section class="paper left">
-            <div class="watermark">LIBRO<br>3.0</div>
+            <div class="watermark">LIBER</div>
             <div class="bookTitle">Identificación del curso</div>
             <div class="paperInfo">
+              <template v-if="curso.colegio">
+                <div class="line"><b>Establecimiento</b><span>{{ curso.colegio.nombre }}</span></div>
+                <div class="line"><b>RBD</b><span>{{ curso.colegio.rbd }}</span></div>
+                <div v-if="curso.colegio.comuna" class="line"><b>Comuna</b><span>{{ curso.colegio.comuna }}{{ curso.colegio.region ? ` · ${curso.colegio.region}` : '' }}</span></div>
+              </template>
               <div class="line"><b>Curso</b><span>{{ curso.nombre }}</span></div>
               <div class="line"><b>Nivel</b><span>{{ curso.nivel }}</span></div>
               <div class="line"><b>Año escolar</b><span>{{ curso.anio }}</span></div>
@@ -65,7 +75,7 @@
             <div class="pageNo">1</div>
           </section>
           <section class="paper right">
-            <div class="watermark">LIBRO<br>3.0</div>
+            <div class="watermark">LIBER</div>
             <div class="bookTitle">Asignaturas y docentes</div>
             <table class="paperTable">
               <thead><tr><th>Asignatura</th><th>Docente</th><th>Hrs.</th></tr></thead>
@@ -85,7 +95,7 @@
         <!-- Secciones del libro (asistencia, leccionario, notas, PIE, …): las arma el backend (App\Support\LibroCurso) -->
         <div v-else-if="actual.tipo === 'seccion'" class="spread">
           <section v-for="(p, lado) in [actual.izq, actual.der]" :key="lado" class="paper" :class="lado ? 'right' : 'left'">
-            <div class="watermark">LIBRO<br>3.0</div>
+            <div class="watermark">LIBER</div>
             <template v-if="p">
               <div class="bookTitle chico">{{ p.titulo }}</div>
               <div v-if="p.resumen?.length" class="resumenSeccion" :class="{ leyenda: p.leyenda }">
@@ -111,7 +121,7 @@
         <!-- Cierre: firmas y código de verificación del respaldo -->
         <div v-else-if="actual.tipo === 'firmas'" class="spread">
           <section class="paper left">
-            <div class="watermark">LIBRO<br>3.0</div>
+            <div class="watermark">LIBER</div>
             <div class="bookTitle">Cierre y firmas</div>
             <p class="cierreTexto">
               Este libro reúne la identificación del curso, la nómina, el registro de asistencia, el leccionario, las
@@ -128,7 +138,7 @@
             <div class="pageNo">{{ 2 * hoja - 1 }}</div>
           </section>
           <section class="paper right">
-            <div class="watermark">LIBRO<br>3.0</div>
+            <div class="watermark">LIBER</div>
             <div class="bookTitle">Verificación del respaldo</div>
             <div class="paperBar">Huella del contenido actual (SHA-256)</div>
             <div class="hash">{{ curso.firmas.hash }}</div>
@@ -156,7 +166,7 @@
         <!-- Nómina: izquierda estudiantes, derecha apoderados (misma fila en ambas hojas) -->
         <div v-else class="spread">
           <section class="paper left">
-            <div class="watermark">LIBRO<br>3.0</div>
+            <div class="watermark">LIBER</div>
             <div class="bookTitle">Nómina del curso</div>
             <table class="paperTable filas">
               <thead><tr><th>N°</th><th>Estudiante</th><th>RUN</th><th>F. nac.</th></tr></thead>
@@ -172,7 +182,7 @@
             <div class="pageNo">{{ 2 * hoja - 1 }}</div>
           </section>
           <section class="paper right">
-            <div class="watermark">LIBRO<br>3.0</div>
+            <div class="watermark">LIBER</div>
             <div class="bookTitle">Apoderados y contacto</div>
             <table class="paperTable filas">
               <thead><tr><th>N°</th><th>Apoderado(a)</th><th>Teléfono</th><th>Estado</th></tr></thead>
@@ -274,10 +284,10 @@ const activas = computed(() => (curso.value?.matriculas || []).filter(m => m.est
 const FILAS_HOJA = 17
 const FILAS_PRIMERA = 11
 
-/** Corta las filas en hojas: la primera con menos filas (lleva resumen). */
-function cortar (filas) {
-  const trozos = [filas.slice(0, FILAS_PRIMERA)]
-  for (let i = FILAS_PRIMERA; i < filas.length; i += FILAS_HOJA) trozos.push(filas.slice(i, i + FILAS_HOJA))
+/** Corta las filas en hojas: la primera con menos filas (lleva resumen). La sección puede fijar [primera, resto] (filas altas). */
+function cortar (filas, [primera, porHoja] = [FILAS_PRIMERA, FILAS_HOJA]) {
+  const trozos = [filas.slice(0, primera)]
+  for (let i = primera; i < filas.length; i += porHoja) trozos.push(filas.slice(i, i + porHoja))
   return trozos
 }
 
@@ -308,7 +318,7 @@ function hojasDeSeccion (s) {
     })
   } else {
     const t = s.tablas[0]
-    const paginas = cortar(t.filas).map((filas, i) => base(t, filas, i))
+    const paginas = cortar(t.filas, s.filas_hoja).map((filas, i) => base(t, filas, i))
     for (let i = 0; i < paginas.length; i += 2) {
       res.push({ tipo: 'seccion', pestana, titulo: s.titulo + (paginas.length > 2 ? ` · ${i / 2 + 1}/${Math.ceil(paginas.length / 2)}` : ''),
         izq: paginas[i], der: paginas[i + 1] ? { ...paginas[i + 1], titulo: s.titulo } : null })
@@ -363,7 +373,21 @@ function exportarPdf () {
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     })
-    .catch(err => proxy.$alert.error(mensajeError(err)))
+    .catch(async err => {
+      // Con responseType blob el error también llega como blob: se lee para mostrar el mensaje real
+      const data = err.response?.data
+      if (data instanceof Blob) {
+        try { err.response.data = JSON.parse(await data.text()) } catch { err.response.data = null }
+      }
+      const status = err.response?.status
+      proxy.$alert.error(err.response?.data?.message
+        ? mensajeError(err)
+        : status === 504 || status === 502
+          ? 'El servidor tardó demasiado en generar el PDF. Intenta nuevamente o avisa al administrador.'
+          : status
+            ? `No se pudo generar el PDF (error ${status} del servidor)`
+            : mensajeError(err))
+    })
     .finally(() => { exportando.value = false })
 }
 
@@ -394,16 +418,27 @@ function teclas (e) {
   if (e.key === 'ArrowLeft') pasar(-1)
 }
 
-onMounted(() => {
-  window.addEventListener('keydown', teclas)
-  loading.value = true
-  proxy.$axios.get(`libros/${route.params.id}`)
-    .then(res => { curso.value = res.data })
+// Actualizar: recompila el libro sin cerrar la hoja abierta (si sigue existiendo)
+const actualizando = ref(false)
+function cargar (refrescar = false) {
+  const estado = refrescar ? actualizando : loading
+  estado.value = true
+  return proxy.$axios.get(`libros/${route.params.id}`)
+    .then(res => {
+      curso.value = res.data
+      if (hoja.value > hojas.value.length - 1) hoja.value = hojas.value.length - 1
+      if (refrescar) proxy.$alert.success('Libro actualizado')
+    })
     .catch(err => {
       proxy.$alert.error(err.response?.status === 404 ? 'No tienes acceso a este libro o el curso no existe' : mensajeError(err))
-      proxy.$router.replace('/libros')
+      if (!refrescar) proxy.$router.replace('/libros')
     })
-    .finally(() => { loading.value = false })
+    .finally(() => { estado.value = false })
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', teclas)
+  cargar()
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
 </script>
@@ -411,6 +446,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
 <style scoped>
 .volver { color: #0f4f85; margin: 0 0 4px -6px; font-weight: 700 }
 .anio { color: #6d8090; font-weight: 600 }
+.colegio { color: #0b2440; font-weight: 700; margin: 2px 0 4px }
+.colegio .q-icon { color: #0f4f85; margin-right: 4px }
 
 /* ── Libro físico-digital (ui2/index.html: .bookDesk, .paper, .cover…) ── */
 .bookDesk {

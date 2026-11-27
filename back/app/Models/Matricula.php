@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -11,7 +12,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Matrícula: el curso de un estudiante en un año escolar (el año lo da el curso). */
 class Matricula extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['curso', 'estudiante'];
 
     public const ESTADOS = ['activa', 'retirada', 'trasladada'];
 

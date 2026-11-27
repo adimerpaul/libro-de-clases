@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use App\Support\Pie;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -13,9 +14,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Ficha del estudiante. Su curso en cada año escolar está en Matricula. */
 class Estudiante extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
 
     protected $fillable = [
+        'colegio_id',
         'run', 'nombres', 'apellido_paterno', 'apellido_materno', 'fecha_nacimiento', 'sexo', 'direccion',
         'apoderado_nombre', 'apoderado_run', 'apoderado_telefono', 'apoderado_email', 'pie', 'observaciones',
     ];
@@ -27,11 +29,18 @@ class Estudiante extends Model implements Auditable
     /** La FK borra en cascada solo en un DELETE real; con soft delete se replica aquí. */
     protected static function booted(): void
     {
+        // Tarjeta RFID ficticia ("RFID-000123" = id) para que el estudiante pueda marcar en /rfid
+        // y su asistencia llegue al libro; la tarjeta real se registra después.
+        static::created(function (Estudiante $e) {
+            TarjetaRfid::create(['estudiante_id' => $e->id, 'codigo' => sprintf('RFID-%06d', $e->id), 'activa' => true]);
+        });
+
         static::deleting(function (Estudiante $e) {
             $e->matriculas()->get()->each->delete();
             $e->pieCasos()->get()->each->delete();
             $e->vinculos()->get()->each->delete();
             $e->calificaciones()->get()->each->delete();
+            $e->notas()->get()->each->delete();
             $e->alertasBienestar()->get()->each->delete();
             $e->diagnosticosSocioemocionales()->get()->each->delete();
         });
@@ -76,6 +85,12 @@ class Estudiante extends Model implements Auditable
     public function calificaciones(): HasMany
     {
         return $this->hasMany(Calificacion::class);
+    }
+
+    /** Notas de la planilla del libro (EvaluacionNota). */
+    public function notas(): HasMany
+    {
+        return $this->hasMany(Nota::class);
     }
 
     public function pieCasos(): HasMany

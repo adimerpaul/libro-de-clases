@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -11,7 +12,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Registro de una intervención en el seguimiento de una alerta de bienestar. */
 class IntervencionBienestar extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['alerta'];
 
     protected $table = 'ee_intervenciones';
 

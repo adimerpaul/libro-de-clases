@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Estudiante;
 use App\Models\User;
 use App\Models\VinculoApoderado;
+use App\Support\ColegioActual;
 use App\Support\Permisos;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class ApoderadoController extends Controller
     {
         $datos = $request->validate([
             'parentesco' => ['required', Rule::in(VinculoApoderado::PARENTESCOS)],
-            'user_id' => ['required_without:cuenta', 'nullable', 'integer', 'exists:users,id,deleted_at,NULL'],
+            'user_id' => ['required_without:cuenta', 'nullable', 'integer', ColegioActual::existe('users')],
             'cuenta' => ['required_without:user_id', 'nullable', 'array'],
             'cuenta.name' => ['required_with:cuenta', 'string', 'max:150'],
             'cuenta.email' => ['required_with:cuenta', 'email', 'max:150', Rule::unique('users', 'email')->withoutTrashed()],
@@ -65,7 +66,7 @@ class ApoderadoController extends Controller
         }
 
         $vinculo = DB::transaction(function () use ($datos, $estudiante) {
-            $userId = $datos['user_id'] ?? User::create($datos['cuenta'])->assignRole(self::ROL)->id;
+            $userId = $datos['user_id'] ?? User::create($datos['cuenta'] + ['colegio_id' => $estudiante->colegio_id])->assignRole(self::ROL)->id;
 
             return $estudiante->vinculos()->create(['user_id' => $userId, 'parentesco' => $datos['parentesco']]);
         });

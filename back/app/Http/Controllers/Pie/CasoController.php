@@ -7,6 +7,7 @@ use App\Models\Estudiante;
 use App\Models\Matricula;
 use App\Models\PieCaso;
 use App\Models\User;
+use App\Support\ColegioActual;
 use App\Support\Permisos;
 use App\Support\Pie;
 use Illuminate\Http\Request;
@@ -124,7 +125,7 @@ class CasoController extends Controller
     private function validar(Request $request, ?PieCaso $caso = null): array
     {
         $datos = $request->validate([
-            'estudiante_id' => [$caso ? 'exclude' : 'required', 'integer', 'exists:estudiantes,id,deleted_at,NULL'],
+            'estudiante_id' => [$caso ? 'exclude' : 'required', 'integer', ColegioActual::existe('estudiantes')],
             'anio' => [$caso ? 'exclude' : 'required', 'integer', 'between:2000,2100'],
             'estado' => ['required', Rule::in(array_keys(Pie::ESTADOS))],
             'diagnostico' => ['required', Rule::in(array_keys(Pie::DIAGNOSTICOS))],
@@ -132,7 +133,7 @@ class CasoController extends Controller
             'fecha_ingreso' => ['required', 'date'],
             'fecha_evaluacion' => ['nullable', 'date'],
             'fecha_reevaluacion' => ['nullable', 'date', 'after_or_equal:fecha_ingreso'],
-            'responsable_id' => ['nullable', 'integer', 'exists:users,id,deleted_at,NULL'],
+            'responsable_id' => ['nullable', 'integer', ColegioActual::existe('users')],
             'equipo' => ['nullable', 'array', 'max:15'],
             'equipo.*.especialidad' => ['required', Rule::in(Pie::ESPECIALIDADES)],
             'equipo.*.nombre' => ['required', 'string', 'max:120'],

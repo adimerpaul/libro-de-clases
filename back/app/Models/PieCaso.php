@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use App\Support\Pie;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +14,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Caso PIE de un estudiante en un año escolar, con su expediente y bitácora. */
 class PieCaso extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['estudiante'];
 
     protected $table = 'pie_casos';
 

@@ -7,6 +7,7 @@ use App\Models\Curso;
 use App\Models\Role;
 use App\Models\User;
 use App\Rules\RunValido;
+use App\Support\ColegioActual;
 use App\Support\Permisos;
 use App\Support\Run;
 use Illuminate\Http\Request;
@@ -29,8 +30,11 @@ class UsuarioController extends Controller
 
         $anio = (int) now()->year;
 
-        return User::with([
-            'roles.permissions:id,name', 'permissions:id,name',
+        // Un usuario global puede pedir los de un colegio distinto al de la sesión (p. ej. profesor jefe al crear un curso)
+        $colegio = ColegioActual::pedido($request);
+
+        return User::query()->when($colegio, fn ($q) => ColegioActual::usuariosDe($q->deTodosLosColegios(), $colegio))->with([
+            'roles.permissions:id,name', 'permissions:id,name', 'colegio:id,rbd,nombre', 'colegiosAdicionales:id,rbd,nombre',
             // Carga del año en curso: qué asignaturas dicta y en qué cursos
             'asignaciones' => fn ($q) => $q->whereHas('curso', fn ($c) => $c->where('anio', $anio))
                 ->with(['asignatura:id,nombre,codigo,color', 'curso:id,anio,nivel,letra']),
@@ -49,6 +53,7 @@ class UsuarioController extends Controller
         $datos = $this->validar($request);
 
         $user = User::create($datos);
+        $this->sincronizarColegios($user, $datos);
         if ($this->gestionaUsuarios($request, Permisos::CREAR)) {
             $user->syncRoles($datos['roles']);
             $user->syncPermissions($datos['permisos']);
@@ -81,11 +86,25 @@ class UsuarioController extends Controller
             abort(422, 'El usuario tiene asignaturas o jefaturas de curso; reasígnelas antes de quitarle el permiso Dictar clases.');
         }
 
+        // Al cambiar sus colegios no puede quedar con carga en un colegio que ya no es suyo
+        if (array_key_exists('colegio_id', $datos) || array_key_exists('colegios_adicionales', $datos)) {
+            $finales = array_filter([
+                array_key_exists('colegio_id', $datos) ? $datos['colegio_id'] : $usuario->colegio_id,
+                ...($datos['colegios_adicionales'] ?? $usuario->colegiosAdicionales()->pluck('colegios.id')->all()),
+            ]);
+            // Una cuenta global (sin colegio) puede tener carga en cualquiera
+            $global = array_key_exists('colegio_id', $datos) ? $datos['colegio_id'] === null : ! $usuario->colegio_id;
+            $huerfanas = ! $global && ($usuario->asignaciones()->deTodosLosColegios()->whereNotIn('colegio_id', $finales)->exists()
+                || $usuario->jefaturas()->deTodosLosColegios()->whereNotIn('colegio_id', $finales)->exists());
+            abort_if($huerfanas, 422, 'El usuario tiene asignaturas o jefaturas en un colegio que le quitaría; reasígnelas antes.');
+        }
+
         if (empty($datos['password'])) {
             unset($datos['password']);
         }
 
         $usuario->update($datos);
+        $this->sincronizarColegios($usuario, $datos);
         $usuario->syncRoles($roles);
         $usuario->syncPermissions($permisos);
 
@@ -114,6 +133,15 @@ class UsuarioController extends Controller
         $usuario->delete();
 
         return response()->json(['message' => 'Usuario eliminado']);
+    }
+
+    /** Colegios adicionales (solo los envía un usuario global); el principal no se repite ahí. */
+    private function sincronizarColegios(User $user, array $datos): void
+    {
+        if (! array_key_exists('colegios_adicionales', $datos)) {
+            return;
+        }
+        $user->colegiosAdicionales()->sync(array_values(array_diff($datos['colegios_adicionales'], [$user->colegio_id])));
     }
 
     /** ¿Tiene "usuarios.<accion>"? Si no, solo llegó aquí con "docentes.<accion>". */
@@ -148,6 +176,10 @@ class UsuarioController extends Controller
             'run' => $u->run,
             'telefono' => $u->telefono,
             'bloqueado' => $u->bloqueado,
+            'colegio_id' => $u->colegio_id,
+            'colegio' => $u->colegio?->only(['id', 'rbd', 'nombre']),
+            // Otros colegios donde también trabaja (docente en dos colegios)
+            'colegios_adicionales' => $u->colegiosAdicionales->map(fn ($c) => $c->only(['id', 'rbd', 'nombre']))->values(),
             'roles' => $u->getRoleNames()->values(),
             // Asignados directamente (los de sus roles van en permisos_efectivos)
             'permisos' => $u->getPermissionNames()->values(),
@@ -178,7 +210,14 @@ class UsuarioController extends Controller
             'run' => Run::normalizar($request->run ?: null),
         ]);
 
-        return $request->validate([
+        // Solo un usuario global elige el colegio de la cuenta (null = otro usuario global);
+        // el resto crea usuarios de su propio colegio y no lo cambia.
+        $global = ColegioActual::esGlobal($request->user());
+
+        $datos = $request->validate([
+            'colegio_id' => $global ? ['nullable', 'integer', 'exists:colegios,id,deleted_at,NULL'] : ['exclude'],
+            'colegios_adicionales' => $global ? ['sometimes', 'array'] : ['exclude'],
+            'colegios_adicionales.*' => $global ? ['integer', 'distinct', 'exists:colegios,id,deleted_at,NULL'] : ['exclude'],
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users')->ignore($usuario)->withoutTrashed()],
             'run' => ['nullable', new RunValido, Rule::unique('users')->ignore($usuario)->withoutTrashed()],
@@ -189,6 +228,13 @@ class UsuarioController extends Controller
             'roles.*' => [Rule::exists('roles', 'name')->where('guard_name', 'web')->withoutTrashed()],
             'permisos' => ['array'],
             'permisos.*' => [Rule::in(Permisos::todos())],
-        ], [], ['name' => 'nombre', 'password' => 'clave', 'run' => 'RUN']) + ['roles' => [], 'permisos' => []];
+        ], [], ['name' => 'nombre', 'password' => 'clave', 'run' => 'RUN', 'colegio_id' => 'colegio']) + ['roles' => [], 'permisos' => []];
+
+        // Sin enviar colegio, un usuario global crea la cuenta en el colegio con que trabaja
+        if ($global && ! $usuario && ! $request->has('colegio_id')) {
+            $datos['colegio_id'] = ColegioActual::paraCrear();
+        }
+
+        return $datos;
     }
 }

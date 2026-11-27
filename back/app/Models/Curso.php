@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use App\Support\Niveles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -14,9 +15,9 @@ use OwenIt\Auditing\Contracts\Auditable;
 
 class Curso extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
 
-    protected $fillable = ['anio', 'nivel', 'letra', 'profesor_jefe_id'];
+    protected $fillable = ['anio', 'nivel', 'letra', 'profesor_jefe_id', 'colegio_id'];
 
     protected $appends = ['nombre'];
 

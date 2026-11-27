@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class InstrumentoPregunta extends Model
 {
-    use SoftDeletes;
+    use DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['instrumento'];
 
     public const TIPOS = ['seleccion', 'verdadero_falso', 'desarrollo'];
 

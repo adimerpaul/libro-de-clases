@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,7 +11,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 
 class Planificacion extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['asignacion'];
 
     protected $table = 'planificaciones';
 

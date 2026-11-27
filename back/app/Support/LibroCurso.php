@@ -3,18 +3,18 @@
 namespace App\Support;
 
 use App\Models\AlertaBienestar;
-use App\Models\Calificacion;
 use App\Models\Curso;
 use App\Models\DiagnosticoSocioemocional;
-use App\Models\Instrumento;
 use App\Models\LibretaEntrada;
 use App\Models\Matricula;
+use App\Models\NivelMultigrado;
 use App\Models\PieCaso;
 use App\Models\Planificacion;
 use App\Models\SesionSocioemocional;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Compila TODO el libro de clases de un curso (asistencia, leccionario, calificaciones,
@@ -46,6 +46,7 @@ class LibroCurso
         return array_values(array_filter([
             $this->asistencia(),
             $this->leccionario(),
+            $this->planificaciones(),
             $this->resumenNotas(),
             ...$this->notasPorAsignatura(),
             $this->pie(),
@@ -164,38 +165,102 @@ class LibroCurso
         ];
     }
 
+    // ── Planificación de clases (detalle) ──────────────────────
+
+    /**
+     * Detalle de cada clase planificada del curso (inicio, desarrollo, cierre, evidencia), más
+     * las planificaciones multigrado que incluyen al curso y aún no se registran en el libro
+     * (al registrarse pasan a ser clases del leccionario y aparecen arriba).
+     */
+    private function planificaciones(): array
+    {
+        $clases = Planificacion::whereHas('asignacion', fn ($q) => $q->where('curso_id', $this->curso->id))
+            ->whereYear('fecha', $this->curso->anio)
+            ->where('estado', '!=', 'borrador')
+            ->with(['asignacion.asignatura:id,nombre', 'objetivo:id,codigo'])
+            ->get();
+
+        $multigrado = NivelMultigrado::where('curso_id', $this->curso->id)
+            ->whereHas('planificacion', fn ($q) => $q->where('anio', $this->curso->anio)
+                ->whereIn('estado', ['enviada', 'observada', 'aprobada']))
+            ->with('planificacion.asignatura:id,nombre', 'planificacion.niveles:id,planificacion_id,nivel')
+            ->get();
+
+        $estado = fn (string $e) => match ($e) {
+            'realizada' => ['t' => 'Realizada', 'c' => 'verde'],
+            'aprobada' => ['t' => 'Aprobada UTP', 'c' => 'verde'],
+            'observada' => ['t' => 'Observada', 'c' => 'rojo'],
+            'enviada' => ['t' => 'En revisión', 'c' => 'ambar'],
+            default => ['t' => 'Planificada', 'c' => 'ambar'],
+        };
+        $texto = fn (?string $t) => $t ? Str::limit(trim(preg_replace('/\s+/', ' ', $t)), 260) : '—';
+
+        $filas = $clases->map(fn (Planificacion $p) => [
+            'orden' => $p->fecha?->format('Y-m-d').' '.$p->hora_inicio,
+            'fila' => [
+                $p->fecha?->format('d-m'),
+                ($p->asignacion?->asignatura?->nombre ?? '—').' · '.($p->objetivo?->codigo ?? 'sin OA'),
+                $p->titulo.($p->evidencia ? " · Evidencia: {$p->evidencia}" : ''),
+                $texto($p->inicio), $texto($p->desarrollo), $texto($p->cierre),
+                $estado($p->estado),
+            ],
+        ])->concat($multigrado->map(function (NivelMultigrado $n) use ($estado, $texto) {
+            $m = $n->planificacion;
+            $niveles = $m->niveles->pluck('nivel')->implode(' + ');
+
+            return [
+                'orden' => $m->fecha?->format('Y-m-d').' '.$m->hora_inicio,
+                'fila' => [
+                    $m->fecha?->format('d-m'),
+                    ($m->asignatura?->nombre ?? '—').' · '.($n->oa_codigo ?? 'sin OA'),
+                    "Multigrado ({$niveles}): {$m->tema}".($n->evidencia ? " · Evidencia: {$n->evidencia}" : ''),
+                    $texto($m->inicio),
+                    $texto(trim(($m->desarrollo ? $m->desarrollo.' ' : '')."Actividad del curso: {$n->actividad}")),
+                    $texto($m->cierre),
+                    $estado($m->estado),
+                ],
+            ];
+        }))->sortBy('orden')->pluck('fila')->values();
+
+        return [
+            'clave' => 'planificaciones',
+            // Filas altas (texto de inicio/desarrollo/cierre): [primera hoja, siguientes] en la vista hojeable
+            'filas_hoja' => [2, 3],
+            'titulo' => 'Planificación de clases',
+            'pestana' => 'PLANIF.',
+            'resumen' => [
+                ['Clases planificadas', $clases->count()],
+                ['Por realizar', $clases->where('estado', 'planificada')->count()],
+                ['Multigrado (sin registrar)', $multigrado->count()],
+                ['Con OA declarado', $clases->whereNotNull('objetivo_aprendizaje_id')->count() + $multigrado->whereNotNull('objetivo_aprendizaje_id')->count()],
+            ],
+            'nota' => 'Inicio, desarrollo y cierre de cada clase según la planificación docente. Las planificaciones multigrado aparecen aquí hasta que se registran en el libro.',
+            'modo' => 'continuo',
+            'tablas' => [[
+                'titulo' => 'Planificaciones del año',
+                'columnas' => [['Fecha', 'c'], ['Asignatura · OA', 'l'], ['Clase y evidencia', 'l'], ['Inicio', 'l'], ['Desarrollo', 'l'], ['Cierre', 'l'], ['Estado', 'c']],
+                'filas' => $filas->all(),
+            ]],
+        ];
+    }
+
     // ── Calificaciones ─────────────────────────────────────────
 
-    /** Calificaciones del curso agrupadas: [asignatura_id => ['asignatura', 'instrumentos', 'notas' => [estudiante_id => [instrumento_id => nota]]]] */
+    /** Planillas de notas del curso (App\Support\PlanillaNotas), una por asignatura con evaluaciones. */
     private function calificaciones(): Collection
     {
-        return once(function () {
-            $instrumentos = Instrumento::whereHas('asignacion', fn ($q) => $q->where('curso_id', $this->curso->id))
-                ->where(fn ($q) => $q->where('estado', 'listo')->orWhereHas('calificaciones'))
-                ->with(['asignacion.asignatura:id,nombre,codigo', 'objetivo:id,codigo'])
-                ->orderByRaw('fecha_aplicacion IS NULL')->orderBy('fecha_aplicacion')->orderBy('id')
-                ->get();
-            $notas = Calificacion::whereIn('instrumento_id', $instrumentos->pluck('id'))->get()->groupBy('estudiante_id');
-
-            return $instrumentos->groupBy(fn ($i) => $i->asignacion->asignatura_id)
-                ->map(fn ($grupo) => [
-                    'asignatura' => $grupo->first()->asignacion->asignatura,
-                    'instrumentos' => $grupo->values(),
-                    'notas' => $notas->map(fn ($n) => $n->whereIn('instrumento_id', $grupo->pluck('id'))->pluck('nota', 'instrumento_id')),
-                ])
-                ->sortBy(fn ($g) => $g['asignatura']->nombre);
-        });
+        return once(fn () => PlanillaNotas::delCurso($this->curso->id));
     }
 
     private function resumenNotas(): ?array
     {
-        $grupos = $this->calificaciones();
-        if ($grupos->isEmpty()) {
+        $planillas = $this->calificaciones();
+        if ($planillas->isEmpty()) {
             return null;
         }
 
-        $promedios = $this->nomina->mapWithKeys(fn ($m) => [$m->estudiante_id => $grupos->map(
-            fn ($g) => EscalaNotas::promedio(collect($g['notas'][$m->estudiante_id] ?? []))
+        $promedios = $this->nomina->mapWithKeys(fn ($m) => [$m->estudiante_id => $planillas->map(
+            fn (PlanillaNotas $p) => $p->promedios($m->estudiante_id)['final']
         )]);
 
         return [
@@ -203,16 +268,16 @@ class LibroCurso
             'titulo' => 'Calificaciones · resumen del año',
             'pestana' => 'NOTAS',
             'resumen' => [
-                ['Asignaturas con notas', $grupos->count()],
-                ['Instrumentos registrados', $grupos->sum(fn ($g) => $g['instrumentos']->count())],
+                ['Asignaturas con notas', $planillas->count()],
+                ['Evaluaciones registradas', $planillas->sum(fn ($p) => $p->columnas()->count())],
                 ['Promedio del curso', $this->nota(EscalaNotas::promedio($promedios->map(fn ($p) => EscalaNotas::promedio($p->filter()))->filter()))],
             ],
-            'nota' => 'Escala 1,0 a 7,0; la nota de cada instrumento la calcula el sistema desde el puntaje (App\Support\EscalaNotas). Promedio general = promedio de los promedios por asignatura.',
+            'nota' => 'Escala 1,0 a 7,0. Promedio anual de cada asignatura = promedio de sus períodos (semestres o trimestres, según el régimen del colegio); promedio general = promedio de los promedios por asignatura (App\Support\PlanillaNotas).',
             'modo' => 'pares',
             'tablas' => [
                 [
-                    'titulo' => 'Promedio por asignatura',
-                    'columnas' => [['N°', 'c'], ['Estudiante', 'l'], ...$grupos->map(fn ($g) => [$g['asignatura']->codigo, 'c'])->values()->all()],
+                    'titulo' => 'Promedio anual por asignatura',
+                    'columnas' => [['N°', 'c'], ['Estudiante', 'l'], ...$planillas->map(fn ($p) => [$p->asignacion->asignatura->codigo, 'c'])->values()->all()],
                     'filas' => $this->nomina->map(fn ($m) => [$m->numero_lista, $this->nombre($m), ...$promedios[$m->estudiante_id]->map(fn ($p) => $this->celdaNota($p))->values()->all()])->all(),
                 ],
                 [
@@ -231,32 +296,39 @@ class LibroCurso
         ];
     }
 
+    /** Hoja "Evaluaciones" de cada asignatura, como el libro físico: N1…Nn a la izquierda, promedios a la derecha. */
     private function notasPorAsignatura(): array
     {
-        return $this->calificaciones()->map(function ($g) {
-            $instr = $g['instrumentos'];
+        return $this->calificaciones()->map(function (PlanillaNotas $p) {
+            $cols = $p->columnas();
+            $asig = $p->asignacion->asignatura;
 
             return [
-                'clave' => 'notas-'.$g['asignatura']->codigo,
-                'titulo' => "Calificaciones · {$g['asignatura']->nombre}",
+                'clave' => 'notas-'.$asig->codigo,
+                'titulo' => "Calificaciones · {$asig->nombre}",
                 'pestana' => null,
-                'resumen' => $instr->map(fn ($i, $k) => ['N'.($k + 1), $i->nombre.($i->fecha_aplicacion ? ' · '.$i->fecha_aplicacion->format('d-m') : '').($i->objetivo ? " · {$i->objetivo->codigo}" : '')])->values()->all(),
+                'resumen' => $cols->map(fn ($c, $k) => ['N'.($k + 1), $c['nombre']
+                    .($c['fecha'] ? ' · '.date('d-m', strtotime($c['fecha'])) : '')
+                    .' · '.$p->periodos()[$c['periodo']]['corto']
+                    .($c['coeficiente'] > 1 ? " · coef. {$c['coeficiente']}" : '')
+                    .($c['promedia'] ? '' : ' · no promedia')
+                    .($c['oa'] ? " · {$c['oa']}" : '')])->values()->all(),
                 'nota' => null,
                 'modo' => 'pares',
                 'tablas' => [
                     [
-                        'titulo' => 'Notas por instrumento',
-                        'columnas' => [['N°', 'c'], ['Estudiante', 'l'], ...$instr->map(fn ($i, $k) => ['N'.($k + 1), 'c'])->values()->all()],
+                        'titulo' => 'Notas por evaluación',
+                        'columnas' => [['N°', 'c'], ['Estudiante', 'l'], ...$cols->map(fn ($c, $k) => ['N'.($k + 1), 'c'])->values()->all()],
                         'filas' => $this->nomina->map(fn ($m) => [$m->numero_lista, $this->nombre($m),
-                            ...$instr->map(fn ($i) => $this->celdaNota($g['notas'][$m->estudiante_id][$i->id] ?? null))->values()->all()])->all(),
+                            ...$cols->map(fn ($c) => $this->celdaNota($p->nota($m->estudiante_id, $c['clave'])))->values()->all()])->all(),
                     ],
                     [
-                        'titulo' => 'Promedio de la asignatura',
-                        'columnas' => [['N°', 'c'], ['Promedio', 'c'], ['Notas', 'c']],
-                        'filas' => $this->nomina->map(function ($m) use ($g) {
-                            $n = collect($g['notas'][$m->estudiante_id] ?? []);
+                        'titulo' => 'Promedios',
+                        'columnas' => [['N°', 'c'], ...array_map(fn ($per) => [$per['corto'], 'c'], array_values($p->periodos())), ['Anual', 'c']],
+                        'filas' => $this->nomina->map(function ($m) use ($p) {
+                            $pr = $p->promedios($m->estudiante_id);
 
-                            return [$m->numero_lista, $this->celdaNota(EscalaNotas::promedio($n)), $n->count()];
+                            return [$m->numero_lista, ...array_map(fn ($n) => $this->celdaNota($n), array_values($pr['periodos'])), $this->celdaNota($pr['final'])];
                         })->all(),
                     ],
                 ],

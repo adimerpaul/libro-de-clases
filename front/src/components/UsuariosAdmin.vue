@@ -92,12 +92,23 @@
 
     <q-dialog v-model="dialog">
       <q-card class="formCard">
-        <q-form @submit.prevent="guardar()">
+        <q-form @submit.prevent="guardar(payload())">
           <q-card-section class="formTitle">
             {{ form.id ? 'Editar' : 'Nuevo' }} {{ soloDocentes ? 'docente' : 'usuario' }}
           </q-card-section>
           <q-card-section class="formGrid">
             <q-input v-model="form.name" label="Nombre completo" outlined dense class="full" :rules="[v => !!v || 'Requerido']" hide-bottom-space />
+            <!-- Solo un usuario global decide el colegio de la cuenta; los demás crean en su propio colegio -->
+            <q-select
+              v-if="$auth.user.colegio_global" v-model="form.colegio_id" :options="opcionesColegio" option-value="id" option-label="label"
+              emit-value map-options outlined dense label="Colegio principal" class="full" :rules="[v => !!v || 'Requerido']" hide-bottom-space
+            />
+            <!-- Docente que trabaja en más de un colegio (o usuario global que también dicta clases en alguno) -->
+            <q-select
+              v-if="$auth.user.colegio_global" v-model="form.colegios_adicionales" :options="opcionesAdicionales" option-value="id" option-label="label"
+              emit-value map-options multiple use-chips outlined dense clearable label="Colegios adicionales" class="full"
+              hint="Aparece como docente y se puede asignar también en estos colegios"
+            />
             <q-input v-model="form.run" label="RUN" outlined dense placeholder="12.345.678-5" />
             <q-input v-model="form.telefono" label="Teléfono" outlined dense placeholder="+56 9 1234 5678" />
             <q-input v-model="form.email" label="Correo" type="email" outlined dense class="full" :rules="[v => !!v || 'Requerido']" hide-bottom-space />
@@ -176,13 +187,33 @@ const roles = ref([])
 
 const { rows, loading, dialog, saving, form, cargar, nuevo, editar, guardar, eliminar } = useCrud(
   'admin/usuarios',
-  () => ({ name: '', email: '', run: '', telefono: '', password: '', bloqueado: false, roles: [], permisos: [] }),
+  () => ({ name: '', email: '', run: '', telefono: '', password: '', bloqueado: false, roles: [], permisos: [], colegio_id: proxy.$auth.user.colegio?.id ?? null, colegios_adicionales: [] }),
   {
     nombre: props.soloDocentes ? 'Docente' : 'Usuario',
     params: () => (props.soloDocentes ? { permiso: DICTAR_CLASES } : {}),
-    aForm: u => ({ ...u, run: u.run || '', password: '', roles: [...u.roles], permisos: [...u.permisos] }),
+    aForm: u => ({ ...u, run: u.run || '', password: '', roles: [...u.roles], permisos: [...u.permisos], colegio_id: u.colegio_id ?? GLOBAL, colegios_adicionales: (u.colegios_adicionales || []).map(c => c.id) }),
   },
 )
+
+// ── Colegio de la cuenta (solo lo elige un usuario global) ──
+const GLOBAL = 'global'
+const colegios = ref([])
+const opcionesColegio = computed(() => [
+  ...colegios.value.map(c => ({ id: c.id, label: `${c.nombre} · RBD ${c.rbd}` })),
+  { id: GLOBAL, label: 'Global: sin colegio fijo (administra todos los colegios)' },
+])
+// Adicionales: cualquiera menos el principal
+const opcionesAdicionales = computed(() => opcionesColegio.value.filter(o => o.id !== GLOBAL && o.id !== form.value.colegio_id))
+
+/** El formulario usa "global" para la cuenta sin colegio; la API espera null. Sin ser global no se envía. */
+function payload () {
+  const { colegio_id: colegio, colegio: _c, ...resto } = form.value
+  if (!proxy.$auth.user.colegio_global) {
+    const { colegios_adicionales: _a, ...propio } = resto
+    return propio
+  }
+  return { ...resto, colegio_id: colegio === GLOBAL ? null : colegio }
+}
 
 const filas = computed(() => rows.value
   .filter(u => !filtroPermiso.value || u.permisos_efectivos.includes(filtroPermiso.value))
@@ -196,6 +227,8 @@ const columns = computed(() => [
   { name: 'name', label: 'Nombre', field: 'name', align: 'left', sortable: true },
   { name: 'run', label: 'RUN', field: 'run', align: 'left', format: formatoRun },
   { name: 'telefono', label: 'Teléfono', field: 'telefono', align: 'left', format: v => v || '—' },
+  // Vista de todos los colegios (usuario global sin colegio elegido): a cuál pertenece cada cuenta
+  ...(proxy.$auth.user.colegio ? [] : [{ name: 'colegio', label: 'Colegio', field: r => [r.colegio?.nombre || 'Global', ...(r.colegios_adicionales || []).map(c => c.nombre)].join(' · '), align: 'left', sortable: true }]),
   ...(props.soloDocentes
     ? [{ name: 'carga', label: 'Carga', field: 'asignaciones_count', align: 'left', sortable: true }]
     : [
@@ -253,6 +286,9 @@ function initials (name) {
 
 onMounted(() => {
   cargar()
+  if (proxy.$auth.user.colegio_global) {
+    proxy.$axios.get('colegios/opciones').then(res => { colegios.value = res.data }).catch(() => {})
+  }
   if (!props.soloDocentes) {
     proxy.$axios.get('admin/roles').then(res => { roles.value = res.data }).catch(() => {})
   }

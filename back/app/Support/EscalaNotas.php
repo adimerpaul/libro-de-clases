@@ -63,6 +63,18 @@ class EscalaNotas
         return $notas->isEmpty() ? null : round($notas->avg() + 1e-9, 1);
     }
 
+    /**
+     * Promedio ponderado de pares [nota, coeficiente], redondeado a un decimal (mitad hacia
+     * arriba); null si no hay notas. Coeficiente 2 = la nota cuenta dos veces.
+     */
+    public static function promedioPonderado(iterable $pares): ?float
+    {
+        $pares = collect($pares)->filter(fn ($p) => $p[0] !== null && $p[1] > 0);
+        $pesos = $pares->sum(fn ($p) => $p[1]);
+
+        return $pesos ? round($pares->sum(fn ($p) => $p[0] * $p[1]) / $pesos + 1e-9, 1) : null;
+    }
+
     /** Puntaje mínimo para obtener la nota 4,0. */
     public static function puntajeAprobacion(float $maximo, int $exigencia = 60): float
     {

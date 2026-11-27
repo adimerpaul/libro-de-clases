@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -11,7 +12,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Recurso de la biblioteca pedagógica (archivo adjunto, enlace o ambos). */
 class Recurso extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
 
     public const TIPOS = ['Actividad', 'Presentación', 'Guía', 'Video', 'Material didáctico', 'DUA / PIE', 'Evaluación'];
 
@@ -22,6 +23,7 @@ class Recurso extends Model implements Auditable
     public const RELACIONES = ['asignatura:id,nombre,codigo,color', 'objetivo:id,codigo,texto', 'autor:id,name'];
 
     protected $fillable = [
+        'colegio_id',
         'titulo', 'tipo', 'descripcion', 'nivel', 'asignatura_id', 'objetivo_aprendizaje_id',
         'url', 'archivo_path', 'archivo_nombre', 'archivo_tamano', 'publicado', 'autor_id',
     ];

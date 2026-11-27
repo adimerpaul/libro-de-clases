@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Emocional;
 use App\Http\Controllers\Controller;
 use App\Models\Matricula;
 use App\Models\SesionSocioemocional;
+use App\Support\ColegioActual;
 use App\Support\Niveles;
 use App\Support\Socioemocional;
 use Illuminate\Http\Request;
@@ -55,7 +56,7 @@ class SesionController extends Controller
     private function validar(Request $request): array
     {
         $datos = $request->validate([
-            'curso_id' => ['required', 'integer', 'exists:cursos,id,deleted_at,NULL'],
+            'curso_id' => ['required', 'integer', ColegioActual::existe('cursos')],
             'titulo' => ['required', 'string', 'max:200'],
             'tipo' => ['required', Rule::in(Socioemocional::TIPOS_SESION)],
             'competencia' => ['required', Rule::in(array_keys(Socioemocional::COMPETENCIAS))],
@@ -63,7 +64,7 @@ class SesionController extends Controller
             'fecha_fin' => ['nullable', 'date', 'after_or_equal:fecha'],
             'estado' => ['required', Rule::in(array_keys(Socioemocional::ESTADOS_SESION))],
             'participantes' => ['nullable', 'integer', 'between:0,2000'],
-            'responsable_id' => ['nullable', 'integer', 'exists:users,id,deleted_at,NULL'],
+            'responsable_id' => ['nullable', 'integer', ColegioActual::existe('users')],
             'objetivo_aprendizaje_id' => ['nullable', 'integer', 'exists:objetivos_aprendizaje,id,deleted_at,NULL'],
             'descripcion' => ['nullable', 'string', 'max:3000'],
             'evidencias' => ['nullable', 'string', 'max:2000'],

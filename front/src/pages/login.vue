@@ -2,18 +2,14 @@
   <div class="login">
     <section class="loginHero">
       <div class="brandLock">
-        <div class="brandMark"><q-icon name="fas fa-book-open" size="30px" /></div>
-        <div class="brandText">
-          <b>ECOSISTEMA EDUCATIVO 4.2</b>
-          <small>Libro · Currículum · Evaluación · Inclusión · Convivencia · Familia</small>
-        </div>
+        <LiberLogo :size="52" />
       </div>
 
       <div class="heroCopy">
-        <span class="eyebrow">Comunidad educativa completa · Chile</span>
-        <h1>Una plataforma.<br><span>Un rol, tareas claras.</span></h1>
+        <span class="eyebrow">Libro · Currículum · Evaluación · Inclusión · Convivencia · Familia</span>
+        <h1>Tú enseñas.<br>Liber <span>marca.</span></h1>
         <p>
-          El ecosistema adapta la experiencia a cada integrante de la comunidad. Docencia trabaja con currículum
+          Liber adapta la experiencia a cada integrante de la comunidad. Docencia trabaja con currículum
           y evaluación; PIE con apoyos y PACI; UTP con cobertura y acompañamiento; Inspectoría con operación y
           protocolos; Convivencia con prevención; la familia con información exclusiva de sus hijos.
         </p>
@@ -22,13 +18,13 @@
         </div>
       </div>
 
-      <div class="heroFoot">© {{ year }} Ecosistema Educativo 4.2 · Libro de Clases 3.0 · v{{ $version }}</div>
+      <div class="heroFoot">© {{ year }} Liber · gestión escolar 4.0 · v{{ $version }}</div>
     </section>
 
     <section class="loginPane">
       <div class="loginCard">
         <span class="eyebrow">Acceso</span>
-        <h2>Entrar al Ecosistema 4.2</h2>
+        <h2>Entrar a Liber</h2>
         <p class="muted">Ingresa con tu correo institucional y tu clave: el menú y las tareas se adaptan a tu rol.</p>
 
         <q-form @submit.prevent="login">
@@ -93,6 +89,7 @@
 import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { TOKEN_KEY } from '../stores/auth'
 import { perfilDeRol } from '../composables/menu'
+import LiberLogo from '../components/LiberLogo.vue'
 
 const { proxy } = getCurrentInstance()
 
@@ -178,7 +175,7 @@ function login () {
   min-height: 100vh;
   display: grid;
   grid-template-columns: 1.1fr .9fr;
-  background: linear-gradient(135deg, #082039, #113958 50%, #481722);
+  background: linear-gradient(135deg, #0d2f2c, #123e3b 55%, #17504a);
 }
 .loginHero {
   padding: 58px;
@@ -209,7 +206,7 @@ function login () {
 .brandText b { font-size: 18px }
 .brandText small { display: block; color: #cbd8e5 }
 .heroCopy { position: relative; z-index: 2; max-width: 860px }
-.heroCopy .eyebrow { color: #ffd8dd }
+.heroCopy .eyebrow { color: #f3a487 }
 .heroCopy h1 {
   font-size: clamp(50px, 6vw, 92px);
   line-height: .9;
@@ -217,11 +214,12 @@ function login () {
   font-weight: 800;
   margin: 12px 0 22px;
 }
-.heroCopy h1 span { color: #ffb3bc }
-.heroCopy p { font-size: 19px; line-height: 1.62; color: #d9e4ee; max-width: 760px }
+.heroCopy h1 { color: #f3efe6 }
+.heroCopy h1 span { color: #e4522b }
+.heroCopy p { font-size: 19px; line-height: 1.62; color: #d3e0dc; max-width: 760px }
 .heroPills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px }
 .heroPill { border: 1px solid #ffffff28; background: #ffffff10; border-radius: 999px; padding: 8px 11px; font-size: 12px }
-.heroFoot { font-size: 11px; color: #b8cad8; position: relative; z-index: 2 }
+.heroFoot { font-size: 11px; color: #a9c2bc; position: relative; z-index: 2 }
 
 .loginPane { display: grid; place-items: center; padding: 36px; background: #f7fafc }
 .loginCard {
@@ -239,7 +237,7 @@ function login () {
 label { display: block; font-size: 12px; font-weight: 800; margin: 14px 0 6px }
 .loginCard :deep(.q-field--outlined .q-field__control) { border-radius: 11px }
 .perfilDot { width: 14px; height: 14px; border-radius: 50%; background: var(--role); box-shadow: 0 0 0 4px var(--roleSoft) }
-.btnLogin { margin-top: 18px; border-radius: 11px; padding: 6px 0; font-weight: 800 }
+.btnLogin { margin-top: 18px; border-radius: 11px; padding: 6px 0; font-weight: 800; background: #e4522b !important }
 .loginNote {
   margin-top: 17px;
   background: #f4f7fa;

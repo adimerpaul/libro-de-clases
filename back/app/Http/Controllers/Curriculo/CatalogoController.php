@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Curriculo;
 use App\Http\Controllers\Controller;
 use App\Models\Asignatura;
 use App\Models\ObjetivoAprendizaje;
+use App\Support\ColegioActual;
 use App\Support\Niveles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -246,7 +247,7 @@ class CatalogoController extends Controller
         $reglas = [
             'codigo' => ['required', 'string', 'max:40'],
             'nivel' => ['required', Rule::in(Niveles::TODOS)],
-            'asignatura_id' => ['required', 'integer', 'exists:asignaturas,id,deleted_at,NULL'],
+            'asignatura_id' => ['required', 'integer', ColegioActual::existe('asignaturas', true)],
             'unidad' => ['nullable', 'string', 'max:150'],
             'texto' => ['required', 'string', 'max:3000'],
             'contenidos' => ['nullable', 'string', 'max:3000'],

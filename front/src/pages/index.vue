@@ -8,7 +8,32 @@
           <small>{{ perfil.tag }} · {{ hoy }}</small>
         </div>
         <q-space />
-        <span class="sync gt-sm"><i></i> Sincronizado</span>
+        <span class="sync gt-md"><i></i> Sincronizado</span>
+        <!-- Colegio de la sesión: fijo para la cuenta o, si es global, elegible (filtra todos los datos) -->
+        <div v-if="!puedeCambiarColegio" class="colegio gt-xs">
+          <q-icon name="fas fa-school" size="13px" />
+          <span class="colegioTxt">
+            <b>{{ $auth.user.colegio?.nombre || 'Sin colegio' }}</b>
+            <small v-if="$auth.user.colegio">RBD {{ $auth.user.colegio.rbd }} · {{ $auth.user.colegio.comuna }}</small>
+          </span>
+        </div>
+        <q-btn v-else flat no-caps dense class="colegio colegioBtn" :loading="cambiandoColegio" aria-label="Cambiar colegio" @click="cargarColegios()">
+          <q-icon name="fas fa-school" size="13px" />
+          <span class="colegioTxt gt-xs text-left">
+            <b>{{ $auth.user.colegio?.nombre || 'Todos los colegios' }}</b>
+            <small>{{ $auth.user.colegio ? `RBD ${$auth.user.colegio.rbd} · ${$auth.user.colegio.comuna}` : 'Vista global · elige un colegio' }}</small>
+          </span>
+          <q-icon name="fas fa-chevron-down" size="10px" class="q-ml-xs flecha" />
+          <q-menu v-model="menuColegio" anchor="bottom right" self="top right" :offset="[0, 8]">
+            <div class="menuHead">
+              <b>Cambiar colegio</b>
+              <small>Cursos, docentes, estudiantes y demás datos se filtran por el colegio elegido</small>
+            </div>
+            <div class="q-pa-sm" style="width: 340px">
+              <ColegioSelect @cambio="alCambiarColegio" />
+            </div>
+          </q-menu>
+        </q-btn>
         <!-- Con más de un rol, el nombre abre el selector de perfil (cambia permisos y menú) -->
         <div v-if="roles.length <= 1" class="user">
           <div class="avatar">{{ initials($auth.user.name) }}</div>
@@ -54,11 +79,7 @@
 
     <q-drawer v-model="drawer" show-if-above :width="258" class="sidebar">
       <div class="sideBrand">
-        <div class="brandMark"><q-icon name="fas fa-book-open" size="18px" /></div>
-        <div class="brandText">
-          <b>Ecosistema 4.2</b>
-          <small>{{ perfil.rol }}</small>
-        </div>
+        <LiberLogo :size="34" :lema="perfil.rol" />
       </div>
 
       <div v-for="grupo in menu" :key="grupo.title" class="navGroup">
@@ -75,13 +96,13 @@
       </div>
 
       <div class="sideFoot">
-        Ecosistema 4.2 · Libro de Clases 3.0<br>
+        Liber · gestión escolar 4.0<br>
         Los módulos marcados como pendientes aún están en construcción.<br>v{{ $version }}
       </div>
     </q-drawer>
 
     <q-page-container>
-      <router-view />
+      <router-view :key="vista" />
     </q-page-container>
   </q-layout>
 </template>
@@ -90,7 +111,10 @@
 import { ref, computed, getCurrentInstance } from 'vue'
 import { useRoute } from 'vue-router'
 import { MODULOS, menuVisible, perfilDe, perfilDeRol } from '../composables/menu'
+import LiberLogo from '../components/LiberLogo.vue'
 import { mensajeError } from '../composables/useCrud'
+import { useColegioSesion } from '../composables/colegio'
+import ColegioSelect from '../components/ColegioSelect.vue'
 
 const { proxy } = getCurrentInstance()
 const route = useRoute()
@@ -103,7 +127,7 @@ const menu = computed(() => menuVisible(proxy.$auth))
 const perfil = computed(() => perfilDe(proxy.$auth.user))
 
 // Las páginas de módulos pendientes no tienen definePage propio: el título sale del menú
-const titulo = computed(() => route.meta.title || MODULOS[route.params.modulo]?.title || 'Ecosistema 4.2')
+const titulo = computed(() => route.meta.title || MODULOS[route.params.modulo]?.title || 'Liber')
 
 const fecha = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const hoy = fecha.charAt(0).toUpperCase() + fecha.slice(1)
@@ -140,6 +164,17 @@ function cambiarPerfil (rol) {
     })
     .catch(err => proxy.$alert.error(mensajeError(err)))
     .finally(() => { cambiando.value = false })
+}
+
+// ── Colegio de la sesión (solo usuarios globales; composables/colegio.js) ──
+const { puedeCambiar: puedeCambiarColegio, cambiando: cambiandoColegio, cargarColegios } = useColegioSesion()
+const vista = ref(0)
+const menuColegio = ref(false)
+
+// Desde la barra superior: la página actual vuelve a pedir sus datos con el nuevo colegio
+function alCambiarColegio () {
+  menuColegio.value = false
+  vista.value++
 }
 
 function logout () {
@@ -182,6 +217,11 @@ function logout () {
 .menuHead small { color: #6d8090; font-size: 11px }
 .opIcono { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--roleSoft); color: var(--role) }
 .opActiva { background: #f2f7fc; color: #0b2440; font-weight: 700 }
+.colegio { display: flex; align-items: center; gap: 8px; color: #0f4f85; padding: 4px 10px; border: 1px solid #d9e3ec; border-radius: 12px; background: #f6f9fc; max-width: 320px }
+.colegioBtn:hover { background: #eef4fa }
+.colegioTxt { line-height: 1.25; min-width: 0 }
+.colegioTxt b { display: block; font-size: 11px; color: #15324a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px }
+.colegioTxt small { display: block; color: #6d8090; font-size: 10px }
 .btnSalir { background: #10263b; color: #fff; border-radius: 11px; font-weight: 800; font-size: 12px }
 
 /* QDrawer pone la clase en .q-drawer__content, que no lleva el data-v del scope */

@@ -18,8 +18,12 @@
 
     <div class="card">
       <div class="cardHead">
-        <h3>Cursos {{ anio }} <span class="badge blue q-ml-sm">{{ filtrados.length }}</span></h3>
+        <h3>
+          Cursos {{ anio }} <span class="badge blue q-ml-sm">{{ filtrados.length }}</span>
+          <span class="badge q-ml-sm"><q-icon name="fas fa-school" size="10px" class="q-mr-xs" />{{ $auth.user.colegio?.nombre || 'Todos los colegios' }}</span>
+        </h3>
         <div class="row q-gutter-sm">
+          <ColegioSelect v-if="$auth.user.colegio_global" style="min-width: 300px" @cambio="alCambiarColegio" />
           <NivelSelect v-model="filtroNivel" label="Curso / Nivel" clearable style="min-width: 220px" />
           <q-select v-model="anio" :options="anios" dense outlined label="Año escolar" style="min-width: 150px" @update:model-value="cargar" />
         </div>
@@ -31,6 +35,12 @@
       >
         <template #body-cell-nombre="p">
           <q-td :props="p"><b>{{ p.row.nombre }}</b></q-td>
+        </template>
+        <template #body-cell-colegio="p">
+          <q-td :props="p">
+            {{ p.row.colegio?.nombre }}
+            <div class="text-caption text-grey-7">RBD {{ p.row.colegio?.rbd }}</div>
+          </q-td>
         </template>
         <template #body-cell-jefe="p">
           <q-td :props="p">
@@ -53,9 +63,28 @@
 
     <q-dialog v-model="dialog">
       <q-card class="formCard">
-        <q-form @submit.prevent="guardar()">
+        <q-form @submit.prevent="guardarCurso">
           <q-card-section class="formTitle">{{ form.id ? 'Editar curso' : 'Nuevo curso' }}</q-card-section>
           <q-card-section class="formGrid">
+            <!-- Usuario global: elige el colegio del curso; los demás crean siempre en su colegio -->
+            <q-select
+              v-if="$auth.user.colegio_global" v-model="form.colegio_id" :options="colegiosForm" option-value="id" option-label="label"
+              emit-value map-options outlined dense label="Colegio" class="full" :rules="[v => !!v || 'Elige el colegio del curso']"
+              hide-bottom-space @update:model-value="alElegirColegioForm"
+            >
+              <template #prepend><q-icon name="fas fa-school" size="13px" /></template>
+              <template #option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section>
+                    <q-item-label>{{ scope.opt.label }}</q-item-label>
+                    <q-item-label caption>{{ scope.opt.caption }}</q-item-label>
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+            <div v-else class="full text-caption text-grey-7">
+              <q-icon name="fas fa-school" size="12px" class="q-mr-xs" />Colegio: <b>{{ $auth.user.colegio?.nombre }}</b>
+            </div>
             <NivelSelect v-model="form.nivel" label="Curso / Nivel" :rules="[v => !!v || 'Requerido']" hide-bottom-space />
             <q-input v-model="form.letra" label="Letra" outlined dense maxlength="2" :rules="[v => !!v || 'Requerido']" hide-bottom-space />
             <q-input v-model.number="form.anio" label="Año" type="number" outlined dense :rules="[v => !!v || 'Requerido']" hide-bottom-space />
@@ -75,10 +104,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, getCurrentInstance } from 'vue'
+import { ref, computed, watch, onMounted, getCurrentInstance } from 'vue'
 import { useCrud, mensajeError } from '../../../composables/useCrud'
 import MenuAcciones from '../../../components/MenuAcciones.vue'
 import NivelSelect from '../../../components/NivelSelect.vue'
+import ColegioSelect from '../../../components/ColegioSelect.vue'
+import { useColegioSesion } from '../../../composables/colegio'
 
 definePage({ meta: { title: 'Cursos', permiso: 'cursos.ver' } })
 
@@ -109,28 +140,71 @@ function copiarCursos () {
 
 const { rows, loading, dialog, saving, form, cargar, nuevo, editar, guardar, eliminar } = useCrud(
   'admin/cursos',
-  () => ({ anio: anio.value, nivel: null, letra: 'A', profesor_jefe_id: null }),
+  // Un curso nuevo va al colegio de la sesión (el usuario global puede elegir otro en el formulario)
+  () => ({ anio: anio.value, nivel: null, letra: 'A', profesor_jefe_id: null, colegio_id: proxy.$auth.user.colegio?.id ?? null }),
   {
     nombre: 'Curso',
     params: () => ({ anio: anio.value }),
-    aForm: c => ({ id: c.id, anio: c.anio, nivel: c.nivel, letra: c.letra, profesor_jefe_id: c.profesor_jefe_id }),
+    aForm: c => ({ id: c.id, anio: c.anio, nivel: c.nivel, letra: c.letra, profesor_jefe_id: c.profesor_jefe_id, colegio_id: c.colegio_id }),
   },
 )
 
 const filtrados = computed(() => filtroNivel.value ? rows.value.filter(c => c.nivel === filtroNivel.value) : rows.value)
 
-const columns = [
+// Sin colegio elegido (usuario global) se muestra a qué colegio pertenece cada curso
+const columns = computed(() => [
   { name: 'acciones', label: '', field: 'id', align: 'left', style: 'width: 44px' },
   { name: 'nombre', label: 'Curso', field: 'nombre', align: 'left' },
+  ...(proxy.$auth.user.colegio ? [] : [{ name: 'colegio', label: 'Colegio', field: r => r.colegio?.nombre, align: 'left', sortable: true }]),
   { name: 'jefe', label: 'Profesor(a) jefe', field: r => r.profesor_jefe?.name, align: 'left' },
   { name: 'estudiantes', label: 'Estudiantes', field: 'estudiantes_count', align: 'center' },
   { name: 'asignaturas', label: 'Asignaturas', field: 'asignaciones_count', align: 'center' },
-]
+])
+
+// ── Colegio del curso (formulario) ──
+const { opciones: opcionesColegio, cargarColegios, cambiarColegio } = useColegioSesion()
+const colegiosForm = computed(() => opcionesColegio.value.filter(o => o.id !== null))
+
+// Docentes que pueden ser profesor(a) jefe: los del colegio del curso
+function cargarDocentes (colegioId = null) {
+  const params = { permiso: 'clases.dictar', ...(colegioId ? { colegio_id: colegioId } : {}) }
+  return proxy.$axios.get('admin/usuarios', { params })
+    .then(res => { docentes.value = res.data.filter(d => !d.bloqueado) })
+    .catch(() => {})
+}
+
+// Al abrir el formulario: los docentes de su colegio
+watch(dialog, abierto => {
+  if (!abierto) return
+  cargarColegios()
+  cargarDocentes(form.value.colegio_id)
+})
+
+// Otro colegio en el formulario: el profesor jefe debe ser de ese colegio
+function alElegirColegioForm (id) {
+  form.value.profesor_jefe_id = null
+  cargarDocentes(id)
+}
+
+// Si el curso quedó en otro colegio que el de la sesión, se pasa a ese colegio para verlo en la lista
+function guardarCurso () {
+  const colegio = form.value.colegio_id
+  guardar().then(() => {
+    const sesion = proxy.$auth.user.colegio?.id ?? null
+    if (!dialog.value && proxy.$auth.user.colegio_global && sesion !== null && colegio && colegio !== sesion) {
+      cambiarColegio(colegio).then(cambio => { if (cambio) cargar() })
+    }
+  })
+}
+
+// Otro colegio en el filtro de la página (= colegio de la sesión): sus cursos y docentes
+function alCambiarColegio () {
+  cargar()
+  cargarDocentes()
+}
 
 onMounted(() => {
   cargar()
-  proxy.$axios.get('admin/usuarios', { params: { permiso: 'clases.dictar' } })
-    .then(res => { docentes.value = res.data.filter(d => !d.bloqueado) })
-    .catch(() => {})
+  cargarDocentes()
 })
 </script>

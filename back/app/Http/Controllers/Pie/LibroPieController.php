@@ -7,6 +7,7 @@ use App\Models\Curso;
 use App\Models\Matricula;
 use App\Models\PieCaso;
 use App\Models\PieLibroHoja;
+use App\Support\ColegioActual;
 use App\Support\Pie;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -79,7 +80,7 @@ class LibroPieController extends Controller
 
         return [
             'curso' => $curso->only('id', 'nombre', 'nivel', 'letra', 'anio') + ['profesor_jefe' => $curso->profesorJefe?->name],
-            'establecimiento' => config('establecimiento'),
+            'establecimiento' => ColegioActual::establecimiento($curso->colegio),
             'educadores' => $educadores,
             'alumnos' => $alumnos,
             'hojas' => $hojas,

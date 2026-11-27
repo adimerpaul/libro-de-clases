@@ -10,8 +10,13 @@
 
     <div class="card">
       <div class="cardHead">
-        <h3>Estudiantes <span class="badge blue q-ml-sm">{{ rows.length }}</span></h3>
+        <h3>
+          Estudiantes <span class="badge blue q-ml-sm">{{ rows.length }}</span>
+          <span class="badge q-ml-sm"><q-icon name="fas fa-school" size="10px" class="q-mr-xs" />{{ $auth.user.colegio?.nombre || 'Todos los colegios' }}</span>
+        </h3>
         <div class="filtros">
+          <!-- Usuario global: el colegio de la página es el de la sesión (barra superior) -->
+          <ColegioSelect v-if="$auth.user.colegio_global" style="min-width: 280px" @cambio="cambiarColegio" />
           <q-select v-model="anio" :options="anios" dense outlined label="Año escolar" style="width: 130px" @update:model-value="cambiarAnio" />
           <q-select
             v-model="filtroCurso" :options="cursos" option-value="id" option-label="nombre" emit-value map-options clearable
@@ -171,11 +176,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, getCurrentInstance } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCrud, mensajeError } from '../../composables/useCrud'
 import { formatoRun } from '../../composables/formato'
 import MenuAcciones from '../../components/MenuAcciones.vue'
+import ColegioSelect from '../../components/ColegioSelect.vue'
 import ApoderadosEstudiante from '../../components/ApoderadosEstudiante.vue'
 
 definePage({ meta: { title: 'Estudiantes', permiso: 'estudiantes.ver' } })
@@ -217,14 +223,16 @@ const { rows, loading, dialog, saving, form, cargar, nuevo, editar, guardar, eli
   },
 )
 
-const columns = [
+const columns = computed(() => [
   { name: 'acciones', label: '', field: 'id', align: 'left', style: 'width: 44px' },
   { name: 'nombre', label: 'Estudiante', field: 'nombre_completo', align: 'left', sortable: true },
+  // Sin colegio elegido (usuario global) se muestra a qué colegio pertenece cada estudiante
+  ...(proxy.$auth.user.colegio ? [] : [{ name: 'colegio', label: 'Colegio', field: r => r.colegio?.nombre || '', align: 'left', sortable: true }]),
   { name: 'curso', label: 'Curso', field: r => r.matricula?.curso?.nombre || '', align: 'left', sortable: true },
   { name: 'nacimiento', label: 'Nacimiento', field: 'fecha_nacimiento', align: 'left', format: v => (v ? v.split('-').reverse().join('-') : '—') },
   { name: 'apoderado', label: 'Apoderado (ficha)', field: 'apoderado_nombre', align: 'left' },
   { name: 'cuenta', label: 'Cuenta portal familia', field: r => r.cuentas.map(c => c.user.name).join(', '), align: 'left', sortable: true },
-]
+])
 
 const activa = e => e.matricula?.estado === 'activa'
 const inicialesDe = n => (n || '').split(' ').filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
@@ -257,6 +265,14 @@ function cargarCursos () {
   return proxy.$axios.get('admin/cursos', { params: { anio: anio.value } })
     .then(res => { cursos.value = res.data })
     .catch(() => {})
+}
+
+// Otro colegio (= colegio de la sesión): sus cursos y estudiantes
+function cambiarColegio () {
+  filtroCurso.value = null
+  apoderadoId.value = null
+  cargarCursos()
+  cargar()
 }
 
 function cambiarAnio () {

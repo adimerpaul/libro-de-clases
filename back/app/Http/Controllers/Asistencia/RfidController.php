@@ -8,6 +8,7 @@ use App\Models\MarcaRfid;
 use App\Models\Matricula;
 use App\Models\TarjetaRfid;
 use App\Support\AsistenciaRfid;
+use App\Support\ColegioActual;
 use App\Support\Permisos;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -32,7 +33,7 @@ class RfidController extends Controller
     /** Nómina del curso con su tarjeta y su estado de hoy. */
     public function estudiantes(Request $request)
     {
-        $request->validate(['curso_id' => 'required|integer|exists:cursos,id,deleted_at,NULL']);
+        $request->validate(['curso_id' => ['required', 'integer', ColegioActual::existe('cursos')]]);
         $this->autorizarCurso($request, (int) $request->curso_id);
 
         $matriculas = Matricula::activas()->where('curso_id', $request->curso_id)

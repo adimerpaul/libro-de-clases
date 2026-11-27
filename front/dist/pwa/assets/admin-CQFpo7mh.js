@@ -1,0 +1,1 @@
+import{P as e,_ as t,u as n}from"./runtime-core.esm-bundler-CMkITF1c.js";import{t as r}from"./adminModulos-NJfMnls9.js";var i={__name:`index`,setup(i){let{proxy:a}=t(),o=r.find(e=>a.$auth.hasPermission(`${e.modulo}.ver`));return a.$router.replace(o?o.to:`/`),(t,r)=>(e(),n(`div`))}};export{i as default};

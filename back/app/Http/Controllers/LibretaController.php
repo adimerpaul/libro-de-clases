@@ -10,6 +10,7 @@ use App\Models\LibretaEntrada;
 use App\Models\Matricula;
 use App\Models\User;
 use App\Models\VinculoApoderado;
+use App\Support\ColegioActual;
 use App\Support\Libreta;
 use App\Support\Permisos;
 use App\Support\ResumenEstudiante;
@@ -100,7 +101,7 @@ class LibretaController extends Controller
                 'profesor_jefe' => $matricula->curso->profesorJefe?->name,
                 'profesor_jefe_email' => $matricula->curso->profesorJefe?->email,
             ] : null,
-            'establecimiento' => config('establecimiento'),
+            'establecimiento' => ColegioActual::establecimiento($estudiante->colegio),
             'resumen' => [
                 'asistencia' => $asistencia['porcentaje'],
                 'atrasos' => $asistencia['atrasos'],

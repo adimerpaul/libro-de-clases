@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -9,7 +10,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** Lectura de una tarjeta en un lector: evento físico, no la asistencia oficial. */
 class MarcaRfid extends Model
 {
-    use SoftDeletes;
+    use DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['estudiante', 'curso'];
 
     protected $table = 'marcas_rfid';
 

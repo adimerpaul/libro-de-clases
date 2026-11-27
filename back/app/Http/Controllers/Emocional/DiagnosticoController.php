@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Curso;
 use App\Models\DiagnosticoSocioemocional;
 use App\Models\Matricula;
+use App\Support\ColegioActual;
 use App\Support\Socioemocional;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class DiagnosticoController extends Controller
     public function planilla(Request $request)
     {
         $request->validate([
-            'curso_id' => ['required', 'integer', 'exists:cursos,id,deleted_at,NULL'],
+            'curso_id' => ['required', 'integer', ColegioActual::existe('cursos')],
             'periodo' => ['required', Rule::in(array_keys(Socioemocional::PERIODOS))],
         ]);
 
@@ -33,7 +34,7 @@ class DiagnosticoController extends Controller
     {
         $competencias = array_keys(Socioemocional::COMPETENCIAS);
         $reglas = [
-            'curso_id' => ['required', 'integer', 'exists:cursos,id,deleted_at,NULL'],
+            'curso_id' => ['required', 'integer', ColegioActual::existe('cursos')],
             'periodo' => ['required', Rule::in(array_keys(Socioemocional::PERIODOS))],
             'fecha' => ['required', 'date'],
             'filas' => ['present', 'array'],

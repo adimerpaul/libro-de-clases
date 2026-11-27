@@ -10,7 +10,7 @@
 
     <div class="heroPanel">
       <div>
-        <span class="eyebrow heroEyebrow">Ecosistema educativo 4.2</span>
+        <span class="eyebrow heroEyebrow">Liber · gestión escolar 4.0</span>
         <h2>La misma información sirve para enseñar, acompañar, gestionar y comunicar.</h2>
         <p>
           La arquitectura evita registros paralelos: el OA alimenta planificación y evaluación; la asistencia

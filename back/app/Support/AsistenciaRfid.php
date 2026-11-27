@@ -71,6 +71,7 @@ class AsistenciaRfid
     {
         return [
             'id' => $m->id,
+            'colegio_id' => $m->colegio_id,
             'codigo' => $m->codigo,
             'estudiante_id' => $m->estudiante_id,
             'nombre' => $m->estudiante?->nombre_completo,

@@ -50,6 +50,7 @@ class Permisos
 
     /** Módulos del menú Administrador: clave => [título, complemento para la etiqueta]. */
     public const MODULOS = [
+        'colegios' => ['Colegios', 'colegios (establecimientos por RBD)'],
         'cursos' => ['Cursos', 'cursos'],
         'estudiantes' => ['Estudiantes', 'estudiantes'],
         'matriculas' => ['Matrículas', 'matrículas (nómina por curso)'],
@@ -66,6 +67,8 @@ class Permisos
         'pie' => ['PIE / Inclusión', 'casos PIE (diagnóstico, expediente y bitácora)'],
         'curriculum' => ['Currículum y OA', 'OA del catálogo curricular'],
         'emocional' => ['Educación emocional', 'sesiones, seguimiento de bienestar, protocolo DEC y diagnóstico socioemocional'],
+        'notas' => ['Notas del libro', 'notas de todas las asignaturas (el docente digita las de su carga)'],
+        'multigrado' => ['Aula multigrado', 'planificaciones multigrado (ver: todas y cobertura; editar: revisión UTP)'],
     ];
 
     /** "cursos", "ver" → "cursos.ver" */

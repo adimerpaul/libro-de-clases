@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -11,7 +12,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Una hoja del Libro de Clases PIE de un curso (documento JSON por clave). */
 class PieLibroHoja extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['curso'];
 
     protected $table = 'pie_libro_hojas';
 

@@ -81,15 +81,15 @@
 <body>
 
 <footer>
-    Libro de Clases 3.0 · {{ $curso->nombre }} · {{ $curso->anio }}
+    Liber · Libro de clases · {{ $curso->nombre }} · {{ $curso->anio }}
     · Folio {{ $respaldo->folio }} · Verificación {{ substr($firmas['hash'], 0, 16) }}
     <span class="der">Generado el {{ $generado }} por {{ $usuario }}</span>
 </footer>
 
 {{-- Portada --}}
 <div class="portada salto">
-    <div class="eyebrow">ECOSISTEMA 3.0</div>
-    <h1>LIBRO DE<br>CLASES 3.0</h1>
+    <div class="eyebrow">LIBER</div>
+    <h1>LIBRO DE<br>CLASES</h1>
     <div class="v">{{ $curso->nombre }} · {{ $curso->anio }}</div>
     <div class="coverCard">
         <div class="coverLine">Curso · {{ $curso->nombre }} · Año {{ $curso->anio }}</div>

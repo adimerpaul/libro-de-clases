@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ApoderadoController;
 use App\Http\Controllers\Admin\AsignacionController;
 use App\Http\Controllers\Admin\AsignaturaController;
 use App\Http\Controllers\Admin\CatalogoController;
+use App\Http\Controllers\Admin\ColegioController;
 use App\Http\Controllers\Admin\CopiarCursosController;
 use App\Http\Controllers\Admin\CursoController;
 use App\Http\Controllers\Admin\EstudianteController;
@@ -28,6 +29,8 @@ use App\Http\Controllers\Emocional\SesionController as EeSesionController;
 use App\Http\Controllers\FamiliaController;
 use App\Http\Controllers\LibretaController;
 use App\Http\Controllers\LibroController;
+use App\Http\Controllers\MultigradoController;
+use App\Http\Controllers\NotasLibroController;
 use App\Http\Controllers\Pie\CasoController;
 use App\Http\Controllers\Pie\DocumentoController;
 use App\Http\Controllers\Pie\LibroPieController;
@@ -49,6 +52,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::put('/perfil', [AuthController::class, 'perfil'])->middleware('throttle:30,1');
+    // Usuario global (sin colegio fijo): elige con qué colegio trabaja la sesión
+    Route::put('/colegio', [AuthController::class, 'colegio'])->middleware('throttle:30,1');
+    Route::get('/colegios/opciones', [ColegioController::class, 'opciones']);
 
     // ── Menú Administrador: cada módulo con su CRUD (ver, crear, editar, eliminar) ──
     Route::prefix('admin')->group(function () {
@@ -85,6 +91,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('apoderados/cuentas', [ApoderadoController::class, 'cuentas'])->middleware('permiso:estudiantes.ver');
         Route::delete('apoderados/{vinculo}', [ApoderadoController::class, 'destroy'])->middleware('permiso:estudiantes.editar');
 
+        $crud('colegios', ColegioController::class, 'colegio', 'colegios');
         $crud('cursos', CursoController::class, 'curso', 'cursos', ['asignaciones.ver', 'estudiantes.ver', 'matriculas.ver']);
         $crud('estudiantes', EstudianteController::class, 'estudiante', 'estudiantes', ['matriculas.ver']);
         $crud('matriculas', MatriculaController::class, 'matricula', 'matriculas');
@@ -223,6 +230,38 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/{curso}/actividades/{fecha}/firma', [LibroPieController::class, 'firmar'])->middleware($editar)->whereNumber('curso');
             Route::delete('/{curso}/actividades/{fecha}/firma', [LibroPieController::class, 'quitarFirma'])->middleware($editar)->whereNumber('curso');
         });
+    });
+
+    // ── Notas del libro: planilla por asignación (docente: su carga; notas.ver|crear|editar|eliminar: todas) ──
+    Route::prefix('notas')->middleware('permiso:notas.ver,'.Permisos::DICTAR_CLASES)->group(function () {
+        Route::get('/asignaciones', [NotasLibroController::class, 'asignaciones']);
+        Route::get('/planilla/{asignacion}', [NotasLibroController::class, 'show'])->whereNumber('asignacion');
+        Route::put('/planilla/{asignacion}', [NotasLibroController::class, 'guardar'])->whereNumber('asignacion');
+        Route::post('/planilla/{asignacion}/evaluaciones', [NotasLibroController::class, 'storeEvaluacion'])->whereNumber('asignacion');
+        Route::get('/planilla/{asignacion}/oa', [NotasLibroController::class, 'oa'])->whereNumber('asignacion');
+        Route::put('/evaluaciones/{evaluacion}', [NotasLibroController::class, 'updateEvaluacion'])->whereNumber('evaluacion');
+        Route::delete('/evaluaciones/{evaluacion}', [NotasLibroController::class, 'destroyEvaluacion'])->whereNumber('evaluacion');
+    });
+
+    // ── Aula Multigrado Rural: planificación articulada (tema común + OA por curso), revisión UTP, libro y Microcentro ──
+    Route::prefix('multigrado')->middleware('permiso:multigrado.ver,multigrado.crear,'.Permisos::DICTAR_CLASES)->group(function () {
+        Route::get('/catalogos', [MultigradoController::class, 'catalogos']);
+        Route::get('/cursos', [MultigradoController::class, 'cursos']);
+        Route::get('/oa', [MultigradoController::class, 'oa']);
+        Route::get('/sugerencias', [MultigradoController::class, 'sugerencias']);
+        Route::get('/cobertura', [MultigradoController::class, 'cobertura']);
+        Route::get('/microcentro', [MultigradoController::class, 'microcentro']);
+        Route::post('/microcentro/{id}/duplicar', [MultigradoController::class, 'duplicar'])->whereNumber('id');
+
+        Route::get('/planificaciones', [MultigradoController::class, 'index']);
+        Route::post('/planificaciones', [MultigradoController::class, 'store']);
+        Route::get('/planificaciones/{planificacion}', [MultigradoController::class, 'show'])->whereNumber('planificacion');
+        Route::put('/planificaciones/{planificacion}', [MultigradoController::class, 'update'])->whereNumber('planificacion');
+        Route::delete('/planificaciones/{planificacion}', [MultigradoController::class, 'destroy'])->whereNumber('planificacion');
+        Route::post('/planificaciones/{planificacion}/enviar', [MultigradoController::class, 'enviar'])->whereNumber('planificacion');
+        Route::post('/planificaciones/{planificacion}/revisar', [MultigradoController::class, 'revisar'])->whereNumber('planificacion')->middleware('permiso:multigrado.editar');
+        Route::post('/planificaciones/{planificacion}/publicar', [MultigradoController::class, 'publicar'])->whereNumber('planificacion');
+        Route::post('/planificaciones/{planificacion}/compartir', [MultigradoController::class, 'compartir'])->whereNumber('planificacion');
     });
 
     // ── Trabajo docente: planificador y creador de evaluaciones (datos propios) ──

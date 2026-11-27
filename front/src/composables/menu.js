@@ -15,7 +15,9 @@ export const MENU = [
     links: [
       { key: 'libro', title: 'Libro de clases', icon: 'fas fa-book', link: '/libros', permiso: ['libros.ver', 'clases.dictar'], desc: 'Asistencia, leccionario, evaluaciones y observaciones en formato físico-digital.' },
       { key: 'planificador', title: 'Planificador', icon: 'far fa-calendar-days', link: '/planificador', permiso: 'clases.dictar', desc: 'Curso/nivel → asignatura → OA. El OA elegido precarga contenidos, indicadores, inicio, desarrollo y cierre.' },
+      { key: 'multigrado', title: 'Aula Multigrado', icon: 'fas fa-seedling', link: '/multigrado', permiso: ['multigrado.ver', 'multigrado.crear', 'clases.dictar'], desc: 'Planificación articulada para varios cursos, OA diferenciados, gestión simultánea, recursos, evaluación y Microcentro.' },
       { key: 'curriculum', title: 'Currículum y OA', icon: 'fas fa-bullseye', link: '/curriculum', permiso: 'curriculum.ver', desc: 'Navegación por Parvularia, Básica, Media HC y TP. OA → contenidos → competencias → indicadores → instrumentos, desde un catálogo versionado del Mineduc.' },
+      { key: 'notas', title: 'Notas', icon: 'fas fa-table-list', link: '/notas', permiso: ['notas.ver', 'clases.dictar'], desc: 'Planilla de notas por curso y asignatura como en el libro físico: evaluaciones, promedios semestrales y anual.' },
       { key: 'evaluaciones', title: 'Evaluaciones + corrector', icon: 'fas fa-flask', link: '/evaluaciones', permiso: 'clases.dictar', desc: 'Crea instrumentos por asignatura y OA, y corrige con criterios vinculados al OA.' },
       { key: 'recursos', title: 'Biblioteca', icon: 'fas fa-toolbox', link: '/recursos', permiso: ['recursos.ver', 'clases.dictar'], desc: 'Actividades, presentaciones, guías, material didáctico, videos y apoyos DUA/PIE organizados por nivel, asignatura y OA.' },
     ],
@@ -117,7 +119,7 @@ const PERFILES = {
     tareas: [
       ['curriculum', 'Cobertura curricular', 'Revisa OA, competencias y avance por nivel/asignatura.'],
       ['utp', 'Supervisar planificaciones', 'Revisa coherencia, retroalimenta y aprueba planificaciones.'],
-      ['utp', 'Acompañamiento de aula', 'Observaciones, feedback y acuerdos de mejora docente.'],
+      ['multigrado', 'Aulas multigrado', 'Revisa planificaciones articuladas y la cobertura OA por nivel de 1° a 6° Básico.'],
       ['evaluaciones', 'Validar instrumentos', 'Revisa criterios, rúbricas y pruebas antes de aplicar.'],
     ],
   },
@@ -161,7 +163,7 @@ const PERFILES = {
     desc: 'Mayor nivel de visibilidad: módulos, cumplimiento, inclusión, convivencia y comunidad, manteniendo trazabilidad de accesos.',
     tareas: [
       ['reportes', 'Control Tower', 'Excepciones y cumplimiento de todo el establecimiento.'],
-      ['libro', 'Libro 3.0', 'Supervisa evidencia y estado de los libros de clases.'],
+      ['libro', 'Libro de clases', 'Supervisa evidencia y estado de los libros de clases.'],
       ['utp', 'UTP y cobertura', 'Cobertura OA, planificaciones y resultados.'],
       ['pie', 'PIE e inclusión', 'Seguimiento agregado de apoyos, PACI y co-docencia.'],
     ],

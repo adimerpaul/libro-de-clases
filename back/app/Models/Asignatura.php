@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,9 +11,12 @@ use OwenIt\Auditing\Contracts\Auditable;
 
 class Asignatura extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
 
-    protected $fillable = ['nombre', 'codigo', 'color', 'activo'];
+    /** Sin colegio = asignatura del catálogo nacional, común a todos los colegios. */
+    public const COLEGIO_COMPARTIDO = true;
+
+    protected $fillable = ['nombre', 'codigo', 'color', 'activo', 'colegio_id'];
 
     protected function casts(): array
     {

@@ -13,7 +13,7 @@
         <q-icon name="fas fa-person-digging" class="pendienteIcon" />
         <h3>Módulo en construcción</h3>
         <p>
-          Este módulo forma parte del Ecosistema 4.2 y todavía no está disponible. Cuando se habilite,
+          Este módulo forma parte de Liber y todavía no está disponible. Cuando se habilite,
           aparecerá aquí con los permisos que correspondan a tu rol.
         </p>
         <q-btn to="/" label="Volver al inicio" no-caps unelevated class="btnPrimary" icon="fas fa-arrow-left" />

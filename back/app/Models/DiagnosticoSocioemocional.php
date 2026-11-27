@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use App\Support\Socioemocional;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Diagnóstico socioemocional tipo DIA de un estudiante en un periodo: logro 0–100 por competencia. */
 class DiagnosticoSocioemocional extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['estudiante', 'curso'];
 
     protected $table = 'ee_diagnosticos';
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Instrumento;
 use App\Models\InstrumentoPregunta;
 use App\Models\ObjetivoAprendizaje;
+use App\Support\ColegioActual;
 use App\Support\EscalaNotas;
 use App\Support\GeneradorIa;
 use App\Support\GeneradorInstrumento;
@@ -159,7 +160,7 @@ class InstrumentoController extends Controller
     private function validar(Request $request): array
     {
         $validator = validator($request->all(), [
-            'asignacion_id' => ['required', 'integer', 'exists:asignaciones,id,deleted_at,NULL'],
+            'asignacion_id' => ['required', 'integer', ColegioActual::existe('asignaciones')],
             'objetivo_aprendizaje_id' => ['nullable', 'integer', 'exists:objetivos_aprendizaje,id,deleted_at,NULL'],
             'nombre' => ['required', 'string', 'max:200'],
             'tipo' => ['required', Rule::in(Instrumento::TIPOS)],

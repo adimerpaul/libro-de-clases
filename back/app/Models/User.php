@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
+use App\Support\ColegioActual;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -16,7 +19,10 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements Auditable
 {
-    use AuditableTrait, HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes;
+    use AuditableTrait, DelColegio, HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes;
+
+    /** Además de colegio_id (principal), pertenece a los colegios de esta tabla. */
+    public const COLEGIO_PIVOTE = 'colegio_usuario';
 
     protected $fillable = [
         'name',
@@ -26,6 +32,7 @@ class User extends Authenticatable implements Auditable
         'password',
         'avatar',
         'bloqueado',
+        'colegio_id',
     ];
 
     protected $hidden = [
@@ -48,6 +55,12 @@ class User extends Authenticatable implements Auditable
             'bloqueado' => 'boolean',
             'password' => 'hashed',
         ];
+    }
+
+    /** Colegios adicionales (además del principal, colegio_id). */
+    public function colegiosAdicionales(): BelongsToMany
+    {
+        return $this->belongsToMany(Colegio::class, 'colegio_usuario')->withTimestamps();
     }
 
     /** Asignaturas que dicta en cada curso. */
@@ -128,6 +141,21 @@ class User extends Authenticatable implements Auditable
             'roles' => $this->getRoleNames()->values(),
             'rol_activo' => $this->rolActivo(),
             'permisos' => $this->permisosEfectivos(),
+            // Colegio fijo de la cuenta (null = global) y colegio con el que trabaja la sesión
+            'colegio_id' => $this->colegio_id,
+            'colegio_global' => ! $this->colegio_id,
+            'colegio' => Colegio::find(ColegioActual::elegido($this) ?: $this->colegio_id)?->resumen(),
+            // Con más de un colegio (o global) puede cambiar de colegio en la barra superior
+            'colegios_count' => count(ColegioActual::colegiosDe($this)),
         ];
+    }
+
+    /** Abilities del token: perfil (rol) elegido y, para un usuario global, colegio elegido. */
+    public static function abilities(?string $rol, ?int $colegioId): array
+    {
+        return array_values(array_filter([
+            $rol !== null ? self::ABILITY_ROL.$rol : '*',
+            $colegioId ? ColegioActual::ABILITY.$colegioId : null,
+        ]));
     }
 }

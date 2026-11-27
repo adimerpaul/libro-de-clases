@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Estudiante;
 use App\Models\Matricula;
 use App\Rules\RunValido;
+use App\Support\ColegioActual;
 use App\Support\Run;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class EstudianteController extends Controller
         $conCuenta = fn ($v) => $v->whereHas('user');
 
         $estudiantes = Estudiante::with([
+            'colegio:id,rbd,nombre',
             'matriculas' => fn ($q) => $delAnio($q)->with('curso')->orderByRaw("estado = 'activa' desc"),
             'vinculos' => fn ($q) => $conCuenta($q)->with('user:id,name,email,run,telefono'),
         ])
@@ -47,7 +49,7 @@ class EstudianteController extends Controller
     public function store(Request $request)
     {
         $datos = $this->validar($request);
-        $cursoId = $request->validate(['curso_id' => ['nullable', 'integer', 'exists:cursos,id,deleted_at,NULL']])['curso_id'] ?? null;
+        $cursoId = $request->validate(['curso_id' => ['nullable', 'integer', ColegioActual::existe('cursos')]])['curso_id'] ?? null;
 
         $estudiante = DB::transaction(function () use ($datos, $cursoId) {
             $estudiante = Estudiante::create($datos);
@@ -84,7 +86,8 @@ class EstudianteController extends Controller
     {
         $matricula = $e->matriculas->first();
 
-        return $e->makeHidden(['matriculas', 'vinculos'])->toArray() + [
+        return $e->makeHidden(['matriculas', 'vinculos', 'colegio'])->toArray() + [
+            'colegio' => $e->relationLoaded('colegio') && $e->colegio ? $e->colegio->only('id', 'rbd', 'nombre') : null,
             // Cuentas con acceso al portal de familia (se cargan solo en el listado)
             'cuentas' => $e->relationLoaded('vinculos') ? $e->vinculos->map(fn ($v) => [
                 'vinculo_id' => $v->id,
@@ -109,7 +112,8 @@ class EstudianteController extends Controller
         ]);
 
         return $request->validate([
-            'run' => ['required', new RunValido, Rule::unique('estudiantes')->ignore($estudiante)->withoutTrashed()],
+            'run' => ['required', new RunValido, Rule::unique('estudiantes')->ignore($estudiante)->withoutTrashed()
+                ->where('colegio_id', $estudiante ? $estudiante->colegio_id : ColegioActual::paraCrear())],
             'nombres' => ['required', 'string', 'max:100'],
             'apellido_paterno' => ['required', 'string', 'max:60'],
             'apellido_materno' => ['nullable', 'string', 'max:60'],

@@ -2,8 +2,8 @@
 
 namespace App\Support;
 
-use App\Models\Calificacion;
 use App\Models\MarcaRfid;
+use App\Models\Matricula;
 
 /**
  * Resumen de un estudiante para la familia (portal y libreta): notas del año y
@@ -11,37 +11,40 @@ use App\Models\MarcaRfid;
  */
 class ResumenEstudiante
 {
-    /** Notas del año por asignatura; el promedio general es el de los promedios por asignatura. */
+    /**
+     * Notas del año por asignatura (planilla del libro: notas digitadas + instrumentos), con el
+     * promedio anual de cada una; el promedio general es el de los promedios por asignatura.
+     */
     public static function notas(int $estudianteId, int $anio): array
     {
-        $asignaturas = Calificacion::where('estudiante_id', $estudianteId)
-            ->whereHas('instrumento.asignacion.curso', fn ($q) => $q->where('anio', $anio))
-            ->with(['instrumento:id,asignacion_id,objetivo_aprendizaje_id,nombre,tipo,fecha_aplicacion',
-                'instrumento.asignacion:id,asignatura_id,docente_id', 'instrumento.asignacion.asignatura:id,nombre,color',
-                'instrumento.asignacion.docente:id,name', 'instrumento.objetivo:id,codigo'])
-            ->get()
-            ->filter(fn (Calificacion $c) => $c->instrumento?->asignacion?->asignatura)
-            ->groupBy(fn (Calificacion $c) => $c->instrumento->asignacion->asignatura_id)
-            ->map(function ($notas) {
-                $asignacion = $notas->first()->instrumento->asignacion;
+        $matricula = Matricula::where('estudiante_id', $estudianteId)
+            ->whereHas('curso', fn ($q) => $q->where('anio', $anio))
+            ->orderByRaw("estado = 'activa' desc")->first();
+
+        $asignaturas = ($matricula ? PlanillaNotas::delCurso($matricula->curso_id) : collect())
+            ->map(function (PlanillaNotas $p) use ($estudianteId) {
+                $notas = $p->notasDe($estudianteId);
+                $asignatura = $p->asignacion->asignatura;
 
                 return [
-                    'asignatura' => $asignacion->asignatura->nombre,
-                    'color' => $asignacion->asignatura->color,
-                    'docente' => $asignacion->docente?->name,
-                    'promedio' => EscalaNotas::promedio($notas->pluck('nota')),
-                    'notas' => $notas->sortBy(fn ($c) => $c->instrumento->fecha_aplicacion?->format('Y-m-d') ?? '9999')
-                        ->map(fn (Calificacion $c) => [
-                            'id' => $c->id,
-                            'instrumento' => $c->instrumento->nombre,
-                            'tipo' => $c->instrumento->tipo,
-                            'fecha' => $c->instrumento->fecha_aplicacion?->format('Y-m-d'),
-                            'oa' => $c->instrumento->objetivo?->codigo,
-                            'nota' => $c->nota,
-                            'observacion' => $c->observacion,
+                    'asignatura' => $asignatura->nombre,
+                    'color' => $asignatura->color,
+                    'docente' => $p->asignacion->docente?->name,
+                    'promedio' => $p->promedios($estudianteId)['final'],
+                    'notas' => $p->columnas()->filter(fn ($c) => isset($notas[$c['clave']]))
+                        ->map(fn ($c) => [
+                            'id' => $c['clave'],
+                            'instrumento' => $c['nombre'],
+                            'tipo' => $c['tipo_instrumento'] ?? 'nota',
+                            'fecha' => $c['fecha'],
+                            'periodo' => $p->periodos()[$c['periodo']]['nombre'],
+                            'oa' => $c['oa'],
+                            'nota' => $notas[$c['clave']],
+                            'observacion' => null,
                         ])->values(),
                 ];
             })
+            ->filter(fn ($a) => count($a['notas']))
             ->sortBy('asignatura')->values();
 
         return [

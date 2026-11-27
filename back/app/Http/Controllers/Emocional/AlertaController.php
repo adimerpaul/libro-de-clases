@@ -8,6 +8,7 @@ use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\IntervencionBienestar;
 use App\Models\Matricula;
+use App\Support\ColegioActual;
 use App\Support\Permisos;
 use App\Support\Socioemocional;
 use Illuminate\Http\Request;
@@ -122,7 +123,7 @@ class AlertaController extends Controller
     public function protocolo(Request $request)
     {
         $datos = $request->validate([
-            'estudiante_id' => ['required', 'integer', 'exists:estudiantes,id,deleted_at,NULL'],
+            'estudiante_id' => ['required', 'integer', ColegioActual::existe('estudiantes')],
             'intensidad' => ['required', Rule::in(array_keys(Socioemocional::INTENSIDADES))],
             'descripcion' => ['required', 'string', 'max:3000'],
             'lugar' => ['nullable', 'string', 'max:150'],
@@ -180,7 +181,7 @@ class AlertaController extends Controller
     private function validar(Request $request, ?AlertaBienestar $alerta = null): array
     {
         $datos = $request->validate([
-            'estudiante_id' => [$alerta ? 'exclude' : 'required', 'integer', 'exists:estudiantes,id,deleted_at,NULL'],
+            'estudiante_id' => [$alerta ? 'exclude' : 'required', 'integer', ColegioActual::existe('estudiantes')],
             'tipo' => ['required', Rule::in(array_keys(Socioemocional::TIPOS_ALERTA))],
             'intensidad' => ['required', Rule::in(array_keys(Socioemocional::INTENSIDADES))],
             'estado' => ['required', Rule::in(array_keys(Socioemocional::ESTADOS_ALERTA))],
@@ -188,7 +189,7 @@ class AlertaController extends Controller
             'fecha' => ['required', 'date'],
             'descripcion' => ['required', 'string', 'max:3000'],
             'lugar' => ['nullable', 'string', 'max:150'],
-            'responsable_id' => ['nullable', 'integer', 'exists:users,id,deleted_at,NULL'],
+            'responsable_id' => ['nullable', 'integer', ColegioActual::existe('users')],
             'equipo' => ['nullable', 'string', 'max:200'],
             'familia_contactada' => ['nullable', 'boolean'],
             'proxima_revision' => ['nullable', 'date', 'after_or_equal:fecha'],

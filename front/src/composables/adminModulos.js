@@ -1,6 +1,7 @@
 // Pestañas del menú Administrador. Cada una es un módulo con permisos CRUD
 // "<modulo>.ver|crear|editar|eliminar" (back/app/Support/Permisos.php).
 export const MODULOS_ADMIN = [
+  { modulo: 'colegios', label: 'Colegios', icon: 'fas fa-building-columns', to: '/admin/colegios' },
   { modulo: 'cursos', label: 'Cursos', icon: 'fas fa-school', to: '/admin/cursos' },
   { modulo: 'asignaturas', label: 'Asignaturas', icon: 'fas fa-book', to: '/admin/asignaturas' },
   { modulo: 'docentes', label: 'Docentes', icon: 'fas fa-chalkboard-user', to: '/admin/docentes' },

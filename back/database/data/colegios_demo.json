@@ -1,0 +1,407 @@
+[
+    {
+        "rbd": 6497,
+        "nombre": "Liceo Público Bicentenario de Excelencia Claudio Arrau León",
+        "direccion": "Almagro 640",
+        "comuna": "Carahue",
+        "region": "La Araucanía",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": "Servicio Local De Educación Costa Araucania",
+        "niveles": [
+            "Educación Parvularia",
+            "Enseñanza Básica",
+            "Educación Básica Adultos Sin Oficios",
+            "Educación Básica Adultos Con Oficios",
+            "Enseñanza Media Humanista-Científica niños y jóvenes",
+            "Educación Media H-C Adultos",
+            "Enseñanza Media Técnico-Profesional Industrial niños",
+            "Enseñanza Media Técnico-Profesional Técnica niños",
+            "Enseñanza Media Técnico-Profesional Agrícola niños"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6497",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/6497/ReglamentodeConvivencia6497.pdf",
+        "matricula_referencial": 823,
+        "logo_archivo": "logos_demo/6497.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6585,
+        "nombre": "Liceo Bicentenario Luis González Vásquez",
+        "direccion": "Arturo Prat 501",
+        "comuna": "Nueva Imperial",
+        "region": "La Araucanía",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": "Servicio Local De Educación Costa Araucania",
+        "niveles": [
+            "Enseñanza Básica",
+            "Enseñanza Media Humanista-Científica niños y jóvenes",
+            "Educación Media H-C Adultos",
+            "Enseñanza Media Técnico-Profesional Comercial niños",
+            "Enseñanza Media Técnico-Profesional Industrial niños",
+            "Enseñanza Media Técnico-Profesional Técnica niños"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6585",
+        "referencia_visual": null,
+        "matricula_referencial": 828,
+        "logo_archivo": "logos_demo/6585.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 5608,
+        "nombre": "Escuela Los Avellanos",
+        "direccion": "Armando Jobet 0201",
+        "comuna": "Temuco",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Temuco",
+        "niveles": [
+            "Educación Parvularia",
+            "Enseñanza Básica"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=5608",
+        "referencia_visual": "https://wwwfs.mineduc.cl/Archivos/infoescuelas/documentos/5608/ReglamentoDeEvaluacion5608.pdf",
+        "matricula_referencial": 134,
+        "logo_archivo": "logos_demo/5608.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 5567,
+        "nombre": "Liceo Bicentenario Tecnológico Pedro Aguirre Cerda",
+        "direccion": "Lynch 099",
+        "comuna": "Temuco",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Temuco",
+        "niveles": [
+            "Enseñanza Media Técnico-Profesional Industrial niños"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=5567",
+        "referencia_visual": "https://wwwfs.mineduc.cl/Archivos/infoescuelas/documentos/5567/ProyectoEducativo5567.pdf",
+        "matricula_referencial": 188,
+        "logo_archivo": "logos_demo/5567.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 20266,
+        "nombre": "Liceo Bicentenario de Temuco",
+        "direccion": "Caupolican 105",
+        "comuna": "Temuco",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Temuco",
+        "niveles": [
+            "Enseñanza Básica",
+            "Enseñanza Media Humanista-Científica niños y jóvenes"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=20266",
+        "referencia_visual": "https://www.liceobicentenariotemuco.cl/wp-content/uploads/2025/12/REGLAMENTO-2025.pdf",
+        "matricula_referencial": 419,
+        "logo_archivo": "logos_demo/20266.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 5569,
+        "nombre": "Liceo Gabriela Mistral de Temuco",
+        "direccion": "Antonio Varas 630",
+        "comuna": "Temuco",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Temuco",
+        "niveles": [
+            "Educación Parvularia",
+            "Enseñanza Básica",
+            "Enseñanza Media Humanista-Científica niños y jóvenes"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=5569",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/5569/ReglamentodeConvivencia5569.pdf",
+        "matricula_referencial": 842,
+        "logo_archivo": "logos_demo/5569.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 5570,
+        "nombre": "Liceo Pablo Neruda",
+        "direccion": "Balmaceda 659",
+        "comuna": "Temuco",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Temuco",
+        "niveles": [
+            "Enseñanza Básica",
+            "Enseñanza Media Humanista-Científica niños y jóvenes"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=5570",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/5570/ReglamentodeConvivencia5570.pdf",
+        "matricula_referencial": 2156,
+        "logo_archivo": "logos_demo/5570.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 5422,
+        "nombre": "Escuela Básica Las Cardas",
+        "direccion": "Comunidad Las Cardas",
+        "comuna": "Victoria",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": null,
+        "niveles": [
+            "Enseñanza Básica"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=5422",
+        "referencia_visual": null,
+        "matricula_referencial": 30,
+        "logo_archivo": "logos_demo/5422.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 5393,
+        "nombre": "Liceo Bicentenario Politécnico Manuel Montt",
+        "direccion": "Avenida Dartnell 1358",
+        "comuna": "Victoria",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Victoria",
+        "niveles": [
+            "Enseñanza Básica",
+            "Educación Media H-C Adultos",
+            "Enseñanza Media Técnico-Profesional Comercial niños",
+            "Enseñanza Media Técnico-Profesional Industrial niños",
+            "Educación Media T-P Adultos Industrial",
+            "Enseñanza Media Técnico-Profesional Técnica niños",
+            "Educación Media T-P Adultos Técnica"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=5393",
+        "referencia_visual": "https://wwwfs.mineduc.cl/Archivos/infoescuelas/documentos/5393/ProyectoEducativo5393.pdf",
+        "matricula_referencial": 863,
+        "logo_archivo": "logos_demo/5393.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6086,
+        "nombre": "Escuela José Abelardo Núñez",
+        "direccion": "Nuñez De Pineda 715",
+        "comuna": "Villarrica",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Villarrica",
+        "niveles": [
+            "Educación Parvularia",
+            "Enseñanza Básica"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6086",
+        "referencia_visual": "https://wwwfs.mineduc.cl/Archivos/infoescuelas/documentos/6086/ProyectoEducativo6086.pdf",
+        "matricula_referencial": 397,
+        "logo_archivo": "logos_demo/6086.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6084,
+        "nombre": "Liceo Bicentenario Araucanía",
+        "direccion": "Pedro Leon Gallo 895",
+        "comuna": "Villarrica",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Villarrica",
+        "niveles": [
+            "Enseñanza Básica",
+            "Enseñanza Media Humanista-Científica niños y jóvenes"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6084",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/6084/ProyectoEducativo6084.pdf",
+        "matricula_referencial": 602,
+        "logo_archivo": "logos_demo/6084.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6087,
+        "nombre": "Liceo Bicentenario de Excelencia Artístico Alexander Graham Bell",
+        "direccion": "Francisco Bilbao 1202",
+        "comuna": "Villarrica",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Villarrica",
+        "niveles": [
+            "Educación Parvularia",
+            "Enseñanza Básica",
+            "Enseñanza Media Humanista-Científica niños y jóvenes"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6087",
+        "referencia_visual": "https://wwwfs.mineduc.cl/Archivos/infoescuelas/documentos/6087/ReglamentodeConvivencia6087.pdf",
+        "matricula_referencial": 580,
+        "logo_archivo": "logos_demo/6087.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6085,
+        "nombre": "Liceo Bicentenario de Excelencia Politécnico Villarrica",
+        "direccion": "Av. Presidente Juan Antonio Rios 1133",
+        "comuna": "Villarrica",
+        "region": "La Araucanía",
+        "dependencia": "Municipal",
+        "sostenedor": "Ilustre Municipalidad De Villarrica",
+        "niveles": [
+            "Enseñanza Media Técnico-Profesional Comercial niños",
+            "Enseñanza Media Técnico-Profesional Industrial niños",
+            "Enseñanza Media Técnico-Profesional Técnica niños"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6085",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/6085/ProyectoEducativo6085.pdf",
+        "matricula_referencial": 631,
+        "logo_archivo": "logos_demo/6085.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6765,
+        "nombre": "Colegio Deportivo Municipal de Valdivia",
+        "direccion": "Calle Brasil S/nº Esq. Uruguay",
+        "comuna": "Valdivia",
+        "region": "Los Ríos",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": "Servicio Local De Educacion Publica Valdivia (slep Valdivia)",
+        "niveles": [
+            "Educación Parvularia",
+            "Enseñanza Básica"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6765",
+        "referencia_visual": null,
+        "matricula_referencial": 116,
+        "logo_archivo": "logos_demo/6765.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6759,
+        "nombre": "Escuela Chile",
+        "direccion": "Avda.errazuriz 2330",
+        "comuna": "Valdivia",
+        "region": "Los Ríos",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": "Servicio Local De Educacion Publica Valdivia (slep Valdivia)",
+        "niveles": [
+            "Educación Parvularia",
+            "Enseñanza Básica"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6759",
+        "referencia_visual": "https://www.escuelachilevaldivia.cl/",
+        "matricula_referencial": 442,
+        "logo_archivo": "logos_demo/6759.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6751,
+        "nombre": "Instituto Comercial de Valdivia",
+        "direccion": "Perez Rosales 774",
+        "comuna": "Valdivia",
+        "region": "Los Ríos",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": "Servicio Local De Educacion Publica Valdivia (slep Valdivia)",
+        "niveles": [
+            "Enseñanza Media Humanista-Científica niños y jóvenes",
+            "Enseñanza Media Técnico-Profesional Comercial niños",
+            "Educación Media T-P Adultos Comercial",
+            "Enseñanza Media Técnico-Profesional Industrial niños"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6751",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/6751/ProyectoEducativo6751.pdf",
+        "matricula_referencial": 516,
+        "logo_archivo": "logos_demo/6751.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 6754,
+        "nombre": "Liceo Armando Robles Rivera",
+        "direccion": "Arauco 474",
+        "comuna": "Valdivia",
+        "region": "Los Ríos",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": "Servicio Local De Educacion Publica Valdivia (slep Valdivia)",
+        "niveles": [
+            "Enseñanza Básica",
+            "Enseñanza Media Humanista-Científica niños y jóvenes"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=6754",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/6754/ProyectoEducativo6754.pdf",
+        "matricula_referencial": 500,
+        "logo_archivo": "logos_demo/6754.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 3638,
+        "nombre": "Liceo Bicentenario Marta Brunet Cáraves",
+        "direccion": "Claudio Arrau 655",
+        "comuna": "Chillán",
+        "region": "Ñuble",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": "Servicio Local De Educación Pública De Valle Diguillín",
+        "niveles": [
+            "Enseñanza Básica",
+            "Enseñanza Media Humanista-Científica niños y jóvenes"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=3638",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/3638/ProyectoEducativo3638.pdf",
+        "matricula_referencial": 798,
+        "logo_archivo": "logos_demo/3638.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 3643,
+        "nombre": "Liceo Bicentenario de Excelencia Martín Ruiz de Gamboa",
+        "direccion": "Avd. Brasil Esquina Collin S/n",
+        "comuna": "Chillán",
+        "region": "Ñuble",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": null,
+        "niveles": [
+            "Programa Integración Escolar(PIE) Opción 4",
+            "Enseñanza Media Humanista-Científica niños y jóvenes",
+            "Enseñanza Media Técnico-Profesional Comercial niños",
+            "Enseñanza Media Técnico-Profesional Industrial niños",
+            "Enseñanza Media Técnico-Profesional Técnica niños"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=3643",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/3643/ReglamentodeConvivencia3643.pdf",
+        "matricula_referencial": 78,
+        "logo_archivo": "logos_demo/3643.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    },
+    {
+        "rbd": 3657,
+        "nombre": "Liceo Libertador Bernardo O’Higgins Riquelme",
+        "direccion": "Pobl. Mardones, Lincoyan 295",
+        "comuna": "Chillán",
+        "region": "Ñuble",
+        "dependencia": "Servicio Local Educación",
+        "sostenedor": "Servicio Local De Educación Pública De Valle Diguillín",
+        "niveles": [
+            "Educación Parvularia",
+            "Enseñanza Básica",
+            "Programa Integración Escolar(PIE) Opción 4",
+            "Enseñanza Media Humanista-Científica niños y jóvenes",
+            "Enseñanza Media Técnico-Profesional Industrial niños"
+        ],
+        "ficha_mineduc": "https://mi.mineduc.cl/mvc/mime/ficha?rbd=3657",
+        "referencia_visual": "https://cdnsae.mineduc.cl/documentos/3657/ProyectoEducativo3657.pdf",
+        "matricula_referencial": 309,
+        "logo_archivo": "logos_demo/3657.png",
+        "logo_tipo": "avatar_demo",
+        "es_demo": true
+    }
+]

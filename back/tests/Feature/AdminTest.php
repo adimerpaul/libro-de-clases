@@ -6,6 +6,7 @@ use App\Models\Curso;
 use App\Models\Planificacion;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\ColegioActual;
 use App\Support\Permisos;
 use App\Support\Run;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,7 +91,8 @@ test('no repite cursos ni asigna a quien no dicta clases', function () {
     comoAdmin()->postJson('/api/admin/cursos', ['anio' => 2026, 'nivel' => '1° Medio', 'letra' => 'A'])
         ->assertUnprocessable()->assertJsonValidationErrors('letra');
 
-    $asignatura = Asignatura::create(['nombre' => 'Inglés', 'codigo' => 'ING']);
+    // Asignatura propia del colegio (las del catálogo nacional no las elimina un colegio)
+    $asignatura = Asignatura::create(['nombre' => 'Inglés', 'codigo' => 'ING', 'colegio_id' => ColegioActual::principalId()]);
 
     comoAdmin()->postJson('/api/admin/asignaciones', [
         'curso_id' => Curso::first()->id, 'asignatura_id' => $asignatura->id, 'docente_id' => $this->admin->id,
@@ -99,7 +101,8 @@ test('no repite cursos ni asigna a quien no dicta clases', function () {
 
 test('eliminar es lógico, en cascada y permite volver a crear', function () {
     $curso = Curso::create(['anio' => 2026, 'nivel' => '1° Medio', 'letra' => 'A']);
-    $asignatura = Asignatura::create(['nombre' => 'Inglés', 'codigo' => 'ING']);
+    // Asignatura propia del colegio (las del catálogo nacional no las elimina un colegio)
+    $asignatura = Asignatura::create(['nombre' => 'Inglés', 'codigo' => 'ING', 'colegio_id' => ColegioActual::principalId()]);
     $asignacion = Asignacion::create(['curso_id' => $curso->id, 'asignatura_id' => $asignatura->id, 'docente_id' => $this->docente->id]);
     $plan = Planificacion::create([
         'docente_id' => $this->docente->id, 'asignacion_id' => $asignacion->id, 'fecha' => '2026-03-02', 'titulo' => 'Clase 1',
@@ -171,7 +174,8 @@ test('protege al propio administrador y a docentes con asignaciones', function (
     comoAdmin()->deleteJson("/api/admin/usuarios/{$this->admin->id}")->assertUnprocessable();
 
     $curso = Curso::create(['anio' => 2026, 'nivel' => '1° Medio', 'letra' => 'A']);
-    $asignatura = Asignatura::create(['nombre' => 'Inglés', 'codigo' => 'ING']);
+    // Asignatura propia del colegio (las del catálogo nacional no las elimina un colegio)
+    $asignatura = Asignatura::create(['nombre' => 'Inglés', 'codigo' => 'ING', 'colegio_id' => ColegioActual::principalId()]);
     Asignacion::create(['curso_id' => $curso->id, 'asignatura_id' => $asignatura->id, 'docente_id' => $this->docente->id]);
 
     comoAdmin()->deleteJson("/api/admin/usuarios/{$this->docente->id}")->assertStatus(409);

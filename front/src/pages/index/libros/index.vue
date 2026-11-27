@@ -9,7 +9,9 @@
         </p>
       </div>
       <div class="filtros">
-        <q-input v-model="buscar" dense outlined clearable placeholder="Buscar curso" style="width: 180px">
+        <!-- Colegio de la sesión (global o con varios colegios): el mismo de la barra superior -->
+        <ColegioSelect v-if="puedeCambiar" style="min-width: 280px" @cambio="cargar" />
+        <q-input v-model="buscar" dense outlined clearable :placeholder="$auth.user.colegio ? 'Buscar curso' : 'Buscar curso o colegio'" style="width: 200px">
           <template #prepend><q-icon name="fas fa-magnifying-glass" size="13px" /></template>
         </q-input>
         <q-select v-model="anio" :options="anios" dense outlined label="Año escolar" style="width: 130px" @update:model-value="cargar" />
@@ -37,6 +39,7 @@
               <div class="tapaTop">
                 <span class="eyebrow">LIBRO DE CLASES · {{ c.anio }}</span>
                 <h2>{{ c.nombre }}</h2>
+                <div v-if="variosColegios && c.colegio" class="colegioTapa">{{ c.colegio.nombre }} · RBD {{ c.colegio.rbd }}</div>
               </div>
               <div class="etiqueta">
                 <div class="etqLinea"><b>Profesor(a) jefe</b><span>{{ c.profesor_jefe?.name || 'Sin asignar' }}</span></div>
@@ -60,6 +63,8 @@
 <script setup>
 import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import { mensajeError } from '../../../composables/useCrud'
+import ColegioSelect from '../../../components/ColegioSelect.vue'
+import { useColegioSesion } from '../../../composables/colegio'
 
 definePage({ meta: { title: 'Libro de clases', permiso: ['libros.ver', 'clases.dictar'] } })
 
@@ -72,10 +77,13 @@ const cursos = ref([])
 const loading = ref(false)
 const buscar = ref('')
 const todos = computed(() => proxy.$auth.hasPermission('libros.ver'))
+const { puedeCambiar } = useColegioSesion()
+// Sin colegio elegido (vista de todos los colegios) los libros se agrupan también por colegio
+const variosColegios = computed(() => !proxy.$auth.user.colegio)
 
 const filtrados = computed(() => {
   const t = (buscar.value || '').toLowerCase().trim()
-  return t ? cursos.value.filter(c => c.nombre.toLowerCase().includes(t)) : cursos.value
+  return t ? cursos.value.filter(c => `${c.nombre} ${c.colegio?.nombre || ''} ${c.colegio?.rbd || ''}`.toLowerCase().includes(t)) : cursos.value
 })
 
 // Agrupa por ciclo según el nivel ("Pre-kínder", "3° Básico", "2° Medio"…); la API ya los entrega ordenados
@@ -83,12 +91,12 @@ const grupos = computed(() => {
   const ciclo = n => /medio/i.test(n) ? 'Enseñanza Media' : /b[aá]sico/i.test(n) ? 'Enseñanza Básica' : 'Educación Parvularia'
   const res = []
   for (const c of filtrados.value) {
-    const titulo = ciclo(c.nivel)
+    const titulo = variosColegios.value ? `${c.colegio?.nombre || 'Sin colegio'} · ${ciclo(c.nivel)}` : ciclo(c.nivel)
     let g = res.find(x => x.titulo === titulo)
     if (!g) res.push(g = { titulo, cursos: [] })
     g.cursos.push(c)
   }
-  return res
+  return variosColegios.value ? res.sort((x, y) => x.titulo.localeCompare(y.titulo, 'es')) : res
 })
 
 function cargar () {
@@ -124,6 +132,7 @@ onMounted(cargar)
 }
 .lomo { position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: linear-gradient(90deg, #0003, #fff3 55%, #0002) }
 .eyebrow { font-size: 9px; font-weight: 800; letter-spacing: .14em; color: #ffd9dd }
+.colegioTapa { font-size: 10px; font-weight: 700; color: #ffd9dd; margin: -8px 0 10px; line-height: 1.3 }
 .tapaTop h2 { font-size: 30px; font-weight: 900; line-height: 1; margin: 6px 0 14px; letter-spacing: -.02em }
 .etiqueta { background: #ffffffeb; color: #17324a; border-radius: 5px; padding: 6px 10px }
 .etqLinea { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid #6b829455; padding: 5px 0; font-size: 11px }

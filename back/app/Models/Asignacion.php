@@ -2,15 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use OwenIt\Auditing\Auditable as AuditableTrait;
 use OwenIt\Auditing\Contracts\Auditable;
 
 class Asignacion extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['curso'];
 
     protected $table = 'asignaciones';
 
@@ -22,6 +27,7 @@ class Asignacion extends Model implements Auditable
         static::deleting(function (Asignacion $asignacion) {
             Planificacion::where('asignacion_id', $asignacion->id)->get()->each->delete();
             Instrumento::where('asignacion_id', $asignacion->id)->get()->each->delete();
+            EvaluacionNota::where('asignacion_id', $asignacion->id)->get()->each->delete();
         });
     }
 
@@ -43,5 +49,11 @@ class Asignacion extends Model implements Auditable
     public function docente(): BelongsTo
     {
         return $this->belongsTo(User::class, 'docente_id');
+    }
+
+    /** Columnas de la planilla de notas del libro. */
+    public function evaluacionesNotas(): HasMany
+    {
+        return $this->hasMany(EvaluacionNota::class);
     }
 }

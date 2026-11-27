@@ -25,8 +25,8 @@
         <template #body-cell-acciones="p">
           <q-td :props="p">
             <MenuAcciones :acciones="[
-              { label: 'Editar', icon: 'fas fa-pen', permiso: 'asignaturas.editar', click: () => editar(p.row) },
-              { label: 'Eliminar', icon: 'far fa-trash-can', peligro: true, permiso: 'asignaturas.eliminar', click: () => eliminar(p.row, `¿Eliminar la asignatura ${p.row.nombre}?`) },
+              { label: 'Editar', icon: 'fas fa-pen', permiso: 'asignaturas.editar', si: editable(p.row), click: () => editar(p.row) },
+              { label: 'Eliminar', icon: 'far fa-trash-can', peligro: true, permiso: 'asignaturas.eliminar', si: editable(p.row), click: () => eliminar(p.row, `¿Eliminar la asignatura ${p.row.nombre}?`) },
             ]" />
           </q-td>
         </template>
@@ -34,6 +34,8 @@
           <q-td :props="p">
             <AsignaturaIcono :nombre="p.row.nombre" :color="p.row.color" />
             <b>{{ p.row.nombre }}</b>
+            <span v-if="p.row.colegio_id" class="badge blue q-ml-sm">Propia del colegio</span>
+            <span v-else class="badge q-ml-sm">Catálogo nacional<q-tooltip>Común a todos los colegios; solo el administrador global la modifica</q-tooltip></span>
           </q-td>
         </template>
         <template #body-cell-cursos="p">
@@ -88,6 +90,9 @@ import AsignaturaIcono from '../../../components/AsignaturaIcono.vue'
 definePage({ meta: { title: 'Asignaturas', permiso: 'asignaturas.ver' } })
 
 const { proxy } = getCurrentInstance()
+
+// Las del catálogo nacional (sin colegio) solo las modifica un usuario global
+const editable = a => !!a.colegio_id || !!proxy.$auth.user.colegio_global
 const filtro = ref('')
 // Los cursos enlazan a su libro de clases solo si el usuario puede abrirlo
 const puedeVerLibro = proxy.$auth.hasPermission(['libros.ver', 'clases.dictar'])

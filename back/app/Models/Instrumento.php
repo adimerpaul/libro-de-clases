@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,7 +13,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Instrumento de evaluación (prueba, control, guía evaluada, ticket de salida). */
 class Instrumento extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['asignacion'];
 
     public const TIPOS = ['Prueba', 'Control', 'Guía evaluada', 'Ticket de salida'];
 

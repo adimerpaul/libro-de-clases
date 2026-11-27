@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Docente;
 
 use App\Http\Controllers\Controller;
 use App\Models\Planificacion;
+use App\Support\ColegioActual;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -63,7 +64,7 @@ class PlanificacionController extends Controller
     private function validar(Request $request): array
     {
         $datos = $request->validate([
-            'asignacion_id' => ['required', 'integer', 'exists:asignaciones,id,deleted_at,NULL'],
+            'asignacion_id' => ['required', 'integer', ColegioActual::existe('asignaciones')],
             'objetivo_aprendizaje_id' => ['nullable', 'integer', 'exists:objetivos_aprendizaje,id,deleted_at,NULL'],
             'fecha' => ['required', 'date'],
             'hora_inicio' => ['nullable', 'date_format:H:i'],

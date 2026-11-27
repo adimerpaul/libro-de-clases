@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\DelColegio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -11,7 +12,10 @@ use OwenIt\Auditing\Contracts\Auditable;
 /** Documento o imagen del expediente PIE (informes, FUDEI, autorizaciones, evidencias). */
 class PieDocumento extends Model implements Auditable
 {
-    use AuditableTrait, SoftDeletes;
+    use AuditableTrait, DelColegio, SoftDeletes;
+
+    /** El colegio se hereda de: */
+    public const COLEGIO_DESDE = ['caso'];
 
     /** Disco privado: datos sensibles, se descargan por la API con permiso pie.ver. */
     public const DISCO = 'local';

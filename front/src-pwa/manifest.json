@@ -1,7 +1,9 @@
 {
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#0c3b66",
+  "name": "Liber · gestión escolar 4.0",
+  "short_name": "Liber",
+  "background_color": "#123e3b",
+  "theme_color": "#123e3b",
   "display_override": ["fullscreen", "minimal-ui"],
   "display": "standalone",
   "icons": [

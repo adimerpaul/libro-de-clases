@@ -1,0 +1,52 @@
+# Instrucciones al programador — incorporar Aula Multigrado en LIBER
+
+## Entregable esperado
+Integrar el módulo dentro del proyecto LIBER existente. **No crear una aplicación separada.**
+
+## Paso 1 — Curriculum Core
+Confirmar que las tablas curriculares del paquete `dependencies/Modulo_Curricular_3_1_VERIFICADO.zip` ya estén instaladas o mapear las equivalentes existentes.
+
+## Paso 2 — Base de datos
+Copiar y ejecutar:
+`database/migrations/2026_11_19_000001_create_liber_multigrade_tables.php`
+
+Agregar `database/seeders/MultigradeDemoSeeder.php` solo en ambiente DEMO/desarrollo.
+
+## Paso 3 — Backend
+Copiar/adaptar:
+- `backend_laravel/app/Services/*`
+- `backend_laravel/app/Http/Controllers/Api/*`
+- `backend_laravel/app/Models/*`
+- `backend_laravel/config/multigrado.php`
+- `backend_laravel/routes/api_multigrado.php`
+
+Registrar el archivo de rutas desde `routes/api.php` o copiar las rutas dentro del grupo API de LIBER.
+
+## Paso 4 — Permisos
+Implementar los permisos definidos en `docs/PERMISOS_RBAC.md`. Los ejemplos usan `auth:sanctum`, pero se debe reutilizar el middleware/autenticación existente en LIBER.
+
+## Paso 5 — Frontend
+No copiar literalmente la DEMO como producto final. Usar:
+- `frontend/reference/DEMO_ESCRITORIO_4_3.html`
+- `frontend/reference/DEMO_IPHONE_v2.html`
+como referencia UX.
+
+El adaptador `frontend/module/multigrado.js` muestra la conexión básica a API.
+
+## Paso 6 — Menú por perfil
+Mostrar `Aula Multigrado` en:
+- Docente
+- Educadora Diferencial
+- UTP
+- Sostenedor
+
+No mostrar a Apoderado, Inspectoría ni Convivencia salvo que LIBER defina una vista específica de solo lectura.
+
+## Paso 7 — Publicación al Libro
+Implementar el adaptador definitivo que tome los payloads generados por `MultigradeBookPublisher` y los inserte en la entidad real de clase/leccionario de LIBER. El paquete encola payloads por curso para evitar acoplarse a un nombre de tabla que puede variar.
+
+## Paso 8 — OA
+El usuario debe seleccionar OA oficiales por cada curso. Nunca permitir edición del texto oficial. Al guardar, conservar snapshot del OA y versión curricular.
+
+## Paso 9 — Pruebas mínimas
+Ejecutar los criterios de `docs/CRITERIOS_ACEPTACION.md` y adaptar `tests/MultigradeApiTest.php`.

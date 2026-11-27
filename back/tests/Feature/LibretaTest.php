@@ -60,7 +60,7 @@ test('el apoderado abre la libreta de su hijo con identificación y calendario c
         ->assertJsonPath('rol', 'familia')
         ->assertJsonPath('estudiante.contacto_emergencia.telefono', '+56 9 1111 2222')
         ->assertJsonPath('curso.profesor_jefe', 'Marcela Soto')
-        ->assertJsonPath('establecimiento.nombre', config('establecimiento.nombre'))
+        ->assertJsonPath('establecimiento.nombre', $this->hija->colegio->nombre)
         ->assertJsonPath('calendario.0.estado', 'proxima')
         ->assertJsonPath('calendario.0.oa.indicadores.0', 'Modela con funciones lineales');
 

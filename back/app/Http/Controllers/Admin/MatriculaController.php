@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Curso;
 use App\Models\Matricula;
+use App\Support\ColegioActual;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -32,8 +33,8 @@ class MatriculaController extends Controller
     public function store(Request $request)
     {
         $datos = $request->validate([
-            'estudiante_id' => ['required', 'integer', 'exists:estudiantes,id,deleted_at,NULL'],
-            'curso_id' => ['required', 'integer', 'exists:cursos,id,deleted_at,NULL'],
+            'estudiante_id' => ['required', 'integer', ColegioActual::existe('estudiantes')],
+            'curso_id' => ['required', 'integer', ColegioActual::existe('cursos')],
             'fecha_matricula' => ['nullable', 'date'],
             'numero_lista' => ['nullable', 'integer', 'between:1,99'],
         ], [], ['estudiante_id' => 'estudiante', 'curso_id' => 'curso']);
@@ -53,7 +54,7 @@ class MatriculaController extends Controller
     public function update(Request $request, Matricula $matricula)
     {
         $datos = $request->validate([
-            'curso_id' => ['required', 'integer', 'exists:cursos,id,deleted_at,NULL'],
+            'curso_id' => ['required', 'integer', ColegioActual::existe('cursos')],
             'numero_lista' => ['nullable', 'integer', 'between:1,99'],
             'fecha_matricula' => ['required', 'date'],
             'estado' => ['required', Rule::in(Matricula::ESTADOS)],
@@ -126,8 +127,8 @@ class MatriculaController extends Controller
     public function copiar(Request $request)
     {
         $datos = $request->validate([
-            'desde_curso_id' => ['required', 'integer', 'exists:cursos,id,deleted_at,NULL'],
-            'hacia_curso_id' => ['required', 'integer', 'different:desde_curso_id', 'exists:cursos,id,deleted_at,NULL'],
+            'desde_curso_id' => ['required', 'integer', ColegioActual::existe('cursos')],
+            'hacia_curso_id' => ['required', 'integer', 'different:desde_curso_id', ColegioActual::existe('cursos')],
         ], [], ['desde_curso_id' => 'curso de origen', 'hacia_curso_id' => 'curso de destino']);
 
         $destino = Curso::find($datos['hacia_curso_id']);
@@ -166,7 +167,7 @@ class MatriculaController extends Controller
     /** Numera la lista en orden alfabético: primero las matrículas activas, luego retiros y traslados. */
     public function renumerar(Request $request)
     {
-        $datos = $request->validate(['curso_id' => ['required', 'integer', 'exists:cursos,id,deleted_at,NULL']]);
+        $datos = $request->validate(['curso_id' => ['required', 'integer', ColegioActual::existe('cursos')]]);
 
         $matriculas = Matricula::with('estudiante')->where('curso_id', $datos['curso_id'])->get()
             ->sortBy([

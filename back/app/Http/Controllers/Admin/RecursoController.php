@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ObjetivoAprendizaje;
 use App\Models\Recurso;
+use App\Support\ColegioActual;
 use App\Support\Niveles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -77,7 +78,7 @@ class RecursoController extends Controller
             'tipo' => ['required', Rule::in(Recurso::TIPOS)],
             'descripcion' => ['nullable', 'string', 'max:2000'],
             'nivel' => ['nullable', Rule::in(Niveles::TODOS)],
-            'asignatura_id' => ['nullable', 'integer', 'exists:asignaturas,id,deleted_at,NULL'],
+            'asignatura_id' => ['nullable', 'integer', ColegioActual::existe('asignaturas', true)],
             'objetivo_aprendizaje_id' => ['nullable', 'integer', 'exists:objetivos_aprendizaje,id,deleted_at,NULL'],
             'url' => ['nullable', 'url:http,https', 'max:500'],
             'archivo' => ['nullable', 'file', 'max:20480', 'mimes:'.self::EXTENSIONES],

@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Curso;
 use App\Models\LibroRespaldo;
+use App\Support\ColegioActual;
 use App\Support\LibroCurso;
 use App\Support\Permisos;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -24,7 +26,7 @@ class LibroController extends Controller
 
         $cursos = $this->visibles($request)
             ->where('anio', $anio)
-            ->with(['profesorJefe:id,name', 'asignaciones' => fn ($q) => $q->with('asignatura:id,nombre,codigo,color')->select('id', 'curso_id', 'asignatura_id', 'docente_id')])
+            ->with(['profesorJefe:id,name', 'colegio:id,rbd,nombre,comuna', 'asignaciones' => fn ($q) => $q->with('asignatura:id,nombre,codigo,color')->select('id', 'curso_id', 'asignatura_id', 'docente_id')])
             ->withCount(['asignaciones', 'matriculas as estudiantes_count' => fn ($q) => $q->activas()])
             ->get()
             ->each(function (Curso $curso) use ($user) {
@@ -58,33 +60,71 @@ class LibroController extends Controller
      */
     public function pdf(Request $request, int $curso)
     {
+        // dompdf arma todo el libro en memoria: un curso grande con el año completo supera los
+        // 128 MB por defecto de PHP (en local, un curso de ~30 estudiantes ya llega a ~110 MB).
+        if ($this->bytes(ini_get('memory_limit')) < self::PDF_MEMORIA) {
+            ini_set('memory_limit', (self::PDF_MEMORIA / 1048576).'M');
+        }
+        set_time_limit(180);
+
         $curso = $this->cargar($request, $curso);
         $libro = new LibroCurso($curso, $request->user());
         $secciones = $libro->secciones();
         $firmas = $libro->firmas($secciones);
 
-        $numero = LibroRespaldo::withTrashed()->where('curso_id', $curso->id)->count() + 1;
-        $respaldo = LibroRespaldo::create([
-            'curso_id' => $curso->id,
-            'user_id' => $request->user()->id,
-            'hash' => $firmas['hash'],
-            'folio' => sprintf('LC-%d-%d-%03d', $curso->anio, $curso->id, $numero),
-            'secciones' => array_column($secciones, 'clave'),
-        ]);
+        // El respaldo solo queda si el PDF se generó (su folio va impreso en el PDF)
+        [$respaldo, $contenido] = DB::transaction(function () use ($request, $curso, $secciones, $firmas) {
+            $numero = LibroRespaldo::withTrashed()->where('curso_id', $curso->id)->count() + 1;
+            $respaldo = LibroRespaldo::create([
+                'curso_id' => $curso->id,
+                'user_id' => $request->user()->id,
+                'hash' => $firmas['hash'],
+                'folio' => sprintf('LC-%d-%d-%03d', $curso->anio, $curso->id, $numero),
+                'secciones' => array_column($secciones, 'clave'),
+            ]);
 
-        $pdf = Pdf::loadView('pdf.libro', [
+            return [$respaldo, $this->renderPdf($request, $curso, $secciones, $firmas, $respaldo)];
+        });
+
+        return response($contenido, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.Str::slug("libro {$curso->nombre} {$curso->anio} {$respaldo->folio}").'.pdf"',
+        ]);
+    }
+
+    /** Memoria mínima para generar el PDF del libro. */
+    private const PDF_MEMORIA = 512 * 1048576;
+
+    /** "128M" / "1G" / "-1" → bytes (-1 = sin límite). */
+    private function bytes(string|false $valor): int
+    {
+        $valor = trim((string) $valor);
+        if ($valor === '' || $valor === '-1') {
+            return PHP_INT_MAX;
+        }
+        $n = (int) $valor;
+
+        return match (strtolower(substr($valor, -1))) {
+            'g' => $n * 1073741824,
+            'm' => $n * 1048576,
+            'k' => $n * 1024,
+            default => $n,
+        };
+    }
+
+    private function renderPdf(Request $request, Curso $curso, array $secciones, array $firmas, LibroRespaldo $respaldo): string
+    {
+        return Pdf::loadView('pdf.libro', [
             'curso' => $curso,
             'activas' => $curso->matriculas->where('estado', 'activa'),
             'tramos' => $curso->matriculas->chunk(22),
             'secciones' => $secciones,
             'firmas' => $firmas,
             'respaldo' => $respaldo,
-            'establecimiento' => config('establecimiento'),
+            'establecimiento' => ColegioActual::establecimiento($curso->colegio),
             'generado' => now()->format('d-m-Y H:i'),
             'usuario' => $request->user()->name,
-        ])->setPaper('letter', 'landscape')->setOption('isFontSubsettingEnabled', true);
-
-        return $pdf->download(Str::slug("libro {$curso->nombre} {$curso->anio} {$respaldo->folio}").'.pdf');
+        ])->setPaper('letter', 'landscape')->setOption('isFontSubsettingEnabled', true)->output();
     }
 
     /** Verifica un código de respaldo impreso en un PDF firmado. */
@@ -107,6 +147,7 @@ class LibroController extends Controller
         $curso = $this->visibles($request)
             ->with([
                 'profesorJefe:id,name,email',
+                'colegio:id,rbd,nombre,comuna,region,dependencia',
                 'asignaciones' => fn ($q) => $q->with(['asignatura:id,nombre,codigo,color', 'docente:id,name']),
                 'matriculas' => fn ($q) => $q->with('estudiante')->orderBy('numero_lista'),
             ])

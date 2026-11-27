@@ -1,8 +1,8 @@
 {
   "name": "libro-de-clases",
   "version": "0.0.1",
-  "description": "Libro de Clases 3.0 — Chile",
-  "productName": "Libro de Clases",
+  "description": "Liber · gestión escolar 4.0 — Chile",
+  "productName": "Liber",
   "author": "adimerpaul <adimer101@gmail.com>",
   "type": "module",
   "private": true,

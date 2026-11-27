@@ -20,6 +20,8 @@
       <b>{{ enVivo ? 'En vivo' : 'Desconectado' }}</b>
       <span class="subtle">{{ enVivo ? 'Recibiendo las marcas de los lectores en tiempo real.' : 'Activa el tiempo real para ver a los estudiantes cruzar el portal.' }}</span>
       <q-space />
+      <!-- Colegio de la sesión (global o con varios colegios): sus cursos y su portal -->
+      <ColegioSelect v-if="puedeCambiar" style="min-width: 260px" class="bg-white" @cambio="cargarCursos" />
       <q-select
         v-model="cursoId" :options="cursos" option-value="id" option-label="nombre" emit-value map-options
         dense outlined label="Curso" style="min-width: 190px" bg-color="white" @update:model-value="cargar"
@@ -34,7 +36,7 @@
             <small>{{ ultima ? ultima.meta : (enVivo ? 'Esperando la próxima pasada' : 'Activa el tiempo real') }}</small>
           </div>
           <div class="ground" />
-          <div class="gate"><span class="gateLabel">Portal establecimiento</span></div>
+          <div class="gate"><span class="gateLabel">{{ $auth.user.colegio?.nombre ? `Portal · ${$auth.user.colegio.nombre}` : 'Portal establecimiento' }}</span></div>
           <div
             v-for="w in caminantes" :key="w.key" class="walker" :class="[w.clase, { salida: w.salida }]"
             @animationend="quitarCaminante(w.key)"
@@ -142,6 +144,8 @@
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { crearSocket, EVENTO_RFID } from '../../../composables/sockets'
+import ColegioSelect from '../../../components/ColegioSelect.vue'
+import { useColegioSesion } from '../../../composables/colegio'
 
 definePage({ meta: { title: 'Asistencia RFID', permiso: ['rfid.ver', 'clases.dictar'] } })
 defineOptions({ name: 'AsistenciaRfidPage' })
@@ -165,6 +169,8 @@ const caminantes = ref([])
 const ultima = ref(null)
 const limite = ref('')
 const vistaGrafico = ref('grafico')
+
+const { puedeCambiar } = useColegioSesion()
 
 let socket = null
 let timerDestello = null
@@ -294,16 +300,24 @@ async function simular (codigo = null) {
   }
 }
 
-onMounted(async () => {
+// Cursos del colegio de la sesión (al cambiar de colegio se vuelve al primero)
+async function cargarCursos () {
   try {
     const { data } = await proxy.$axios.get('rfid/cursos')
     cursos.value = data.cursos
     limite.value = data.limite
     cursoId.value = cursos.value[0]?.id ?? null
+    estudiantes.value = []
+    marcas.value = []
+    ultima.value = null
     await cargar()
   } catch (e) {
     error(e, 'No se pudo cargar la asistencia RFID')
   }
+}
+
+onMounted(async () => {
+  await cargarCursos()
   alternarVivo() // la pantalla del portal parte escuchando
 })
 
