@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\AlertaBienestar;
+use App\Models\Anotacion;
 use App\Models\Curso;
 use App\Models\DiagnosticoSocioemocional;
 use App\Models\LibretaEntrada;
@@ -12,6 +13,7 @@ use App\Models\PieCaso;
 use App\Models\Planificacion;
 use App\Models\SesionSocioemocional;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -44,6 +46,7 @@ class LibroCurso
     public function secciones(): array
     {
         return array_values(array_filter([
+            $this->asistenciaMensual(),
             $this->asistencia(),
             $this->leccionario(),
             $this->planificaciones(),
@@ -52,6 +55,7 @@ class LibroCurso
             $this->pie(),
             $this->sesionesSocioemocionales(),
             $this->bienestar(),
+            $this->anotaciones(),
             $this->entrevistas(),
         ]));
     }
@@ -77,6 +81,118 @@ class LibroCurso
 
     // ── Asistencia ─────────────────────────────────────────────
 
+    private const NOMBRES_MES = [1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril', 5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto', 9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre'];
+
+    /** Inicial del día (Carbon::dayOfWeek: 0 = domingo), como el encabezado del libro físico. */
+    private const LETRAS_DIA = ['D', 'L', 'M', 'W', 'J', 'V', 'S'];
+
+    /**
+     * Hoja de asistencia del libro físico: a la izquierda la "Nómina para registro de asistencia
+     * diaria" y a la derecha la "Asistencia mensual (control de subvenciones)" con los días 1–31,
+     * el total mensual de cada estudiante y los totales diarios (asistentes, inasistentes, matrícula).
+     *
+     * Marca por día: p = presente, a = presente con atraso, x = ausente, '' = no lectivo o sin matrícula ese día.
+     * Día lectivo = día hábil con marcas RFID en el curso (Student360); es propuesta, no asistencia oficial.
+     */
+    private function asistenciaMensual(): array
+    {
+        $anio = $this->curso->anio;
+        $diario = Student360::diario($this->curso->id, $anio);
+
+        // Marzo hasta el mes actual (todo el año si ya pasó) y cualquier otro mes con registros
+        $hoy = now();
+        $hasta = $anio < $hoy->year ? 12 : ($anio > $hoy->year ? 3 : max(3, $hoy->month));
+        $meses = collect(range(3, $hasta))
+            ->merge(collect(array_keys($diario))->map(fn ($d) => (int) substr($d, 5, 2)))
+            ->unique()->sort()->values();
+
+        // Matriculado ese día: ya ingresó y no se ha retirado (un retiro sin fecha no cuenta en ningún día)
+        $vigente = fn (Matricula $m, string $fecha) => (! $m->fecha_matricula || $m->fecha_matricula->format('Y-m-d') <= $fecha)
+            && ($m->fecha_retiro ? $m->fecha_retiro->format('Y-m-d') > $fecha : $m->estado === 'activa');
+
+        $hojas = $meses->map(function (int $mes) use ($anio, $diario, $vigente) {
+            $dias = [];
+            for ($d = 1, $n = Carbon::create($anio, $mes, 1)->daysInMonth; $d <= $n; $d++) {
+                $c = Carbon::create($anio, $mes, $d);
+                $fecha = $c->format('Y-m-d');
+                $dias[] = ['d' => $d, 'fecha' => $fecha, 'letra' => self::LETRAS_DIA[$c->dayOfWeek],
+                    'tipo' => isset($diario[$fecha]) ? 'lectivo' : ($c->isWeekend() ? 'finde' : 'habil')];
+            }
+
+            $totales = ['asist' => [], 'inasist' => [], 'matric' => []];
+            $filas = $this->nomina->map(function (Matricula $m) use ($dias, $diario, $vigente, &$totales) {
+                $marcas = [];
+                foreach ($dias as $i => $dia) {
+                    if ($dia['tipo'] !== 'lectivo' || ! $vigente($m, $dia['fecha'])) {
+                        $marcas[] = '';
+
+                        continue;
+                    }
+                    $estado = $diario[$dia['fecha']][$m->estudiante_id] ?? null;
+                    $marcas[] = $estado === 'atraso' ? 'a' : ($estado ? 'p' : 'x');
+                    $k = $estado ? 'asist' : 'inasist';
+                    $totales[$k][$i] = ($totales[$k][$i] ?? 0) + 1;
+                    $totales['matric'][$i] = ($totales['matric'][$i] ?? 0) + 1;
+                }
+                $asist = count(array_filter($marcas, fn ($x) => $x === 'p' || $x === 'a'));
+                $inasist = count(array_keys($marcas, 'x', true));
+
+                return ['n' => $m->numero_lista, 'marcas' => $marcas, 'asist' => $asist, 'inasist' => $inasist, 'dias' => $asist + $inasist];
+            })->values();
+
+            // Totales diarios solo en días lectivos (null = celda vacía)
+            $porDia = fn (string $k) => array_map(fn ($dia, $i) => $dia['tipo'] === 'lectivo' ? ($totales[$k][$i] ?? 0) : null, $dias, array_keys($dias));
+
+            return [
+                'mes' => $mes,
+                'nombre' => self::NOMBRES_MES[$mes],
+                'dias' => array_map(fn ($d) => ['d' => $d['d'], 'letra' => $d['letra'], 'tipo' => $d['tipo']], $dias),
+                'lectivos' => count(array_filter($dias, fn ($d) => $d['tipo'] === 'lectivo')),
+                'filas' => $filas->all(),
+                'totales' => [
+                    'asist' => $porDia('asist'), 'inasist' => $porDia('inasist'), 'matric' => $porDia('matric'),
+                    'suma_asist' => $filas->sum('asist'), 'suma_inasist' => $filas->sum('inasist'), 'suma_matric' => $filas->sum('dias'),
+                ],
+            ];
+        });
+
+        $conDias = $hojas->sum('totales.suma_matric');
+
+        return [
+            'clave' => 'asistencia',
+            'titulo' => 'Asistencia mensual',
+            'pestana' => 'ASIST.',
+            'resumen' => [
+                ['Meses del registro', $hojas->count()],
+                ['Días lectivos registrados', $hojas->sum('lectivos')],
+                ['Asistencias / inasistencias', $hojas->sum('totales.suma_asist').' / '.$hojas->sum('totales.suma_inasist')],
+                ['Asistencia media del curso', $conDias ? $this->pct($hojas->sum('totales.suma_asist') * 100 / $conDias) : '—'],
+            ],
+            'nota' => '• presente · • ámbar: presente con atraso · X ausente. Días lectivos = días hábiles con marcas de los lectores RFID en el curso (primera entrada del día); es la propuesta del motor y la asistencia oficial la valida el establecimiento.',
+            'modo' => 'asistencia',
+            'nomina' => $this->nomina->map(function (Matricula $m) {
+                $e = $m->estudiante;
+
+                return [
+                    'n' => $m->numero_lista,
+                    'matricula' => $m->id,
+                    'ingreso' => $m->fecha_matricula?->format('d/m'),
+                    'retiro' => $m->fecha_retiro?->format('d/m'),
+                    'apellidos' => $e ? trim("{$e->apellido_paterno} {$e->apellido_materno}") : '—',
+                    'nombres' => $e?->nombres ?? '—',
+                    'sexo' => $e?->sexo,
+                    'run' => $this->run($e?->run),
+                    'nacimiento' => $e?->fecha_nacimiento?->format('d/m/y'),
+                    'domicilio' => $e?->direccion,
+                    'activa' => $m->estado === 'activa',
+                ];
+            })->all(),
+            'meses' => $hojas->all(),
+            'tablas' => [],
+        ];
+    }
+
+    /** Resumen anual de asistencia (porcentaje del año y de cada mes por estudiante). */
     private function asistencia(): array
     {
         $anio = $this->curso->anio;
@@ -108,9 +224,9 @@ class LibroCurso
         $conDato = $activos->whereNotNull('porcentaje');
 
         return [
-            'clave' => 'asistencia',
-            'titulo' => 'Registro de asistencia',
-            'pestana' => 'ASIST.',
+            'clave' => 'asistencia-anual',
+            'titulo' => 'Asistencia · resumen anual',
+            'pestana' => null,
             'resumen' => [
                 ['Días lectivos registrados', $lectivos],
                 ['Asistencia promedio del curso', $conDato->count() ? $this->pct($conDato->avg('porcentaje')) : '—'],
@@ -447,6 +563,47 @@ class LibroCurso
         ];
     }
 
+    // ── Anotaciones (hoja de vida) ─────────────────────────────
+
+    /** Anotaciones positivas y negativas del año, con el balance por estudiante. */
+    private function anotaciones(): array
+    {
+        $anotaciones = Anotacion::where('curso_id', $this->curso->id)
+            ->with(['asignatura:id,nombre', 'autor:id,name'])
+            ->orderBy('fecha')->orderBy('id')->get();
+        $lista = $this->nomina->keyBy('estudiante_id');
+        $negativas = $anotaciones->where('tipo', 'negativa');
+
+        return [
+            'clave' => 'anotaciones',
+            'titulo' => 'Anotaciones · hoja de vida',
+            'pestana' => 'ANOTAC.',
+            'resumen' => [
+                ['Anotaciones positivas', $anotaciones->where('tipo', 'positiva')->count()],
+                ['Anotaciones negativas', $negativas->count()],
+                ['Faltas graves o gravísimas', $negativas->whereIn('gravedad', ['grave', 'gravisima'])->count()],
+                ['Estudiantes con anotaciones', $anotaciones->pluck('estudiante_id')->unique()->count()],
+            ],
+            'nota' => 'Observaciones registradas por docentes y equipo directivo. Las negativas indican su gravedad según el Reglamento Interno.',
+            'modo' => 'continuo',
+            'tablas' => [[
+                'titulo' => 'Registro de anotaciones',
+                'columnas' => [['Fecha', 'c'], ['N°', 'c'], ['Estudiante', 'l'], ['Tipo', 'c'], ['Categoría', 'l'], ['Asignatura', 'l'], ['Observación', 'l'], ['Registra', 'l']],
+                'filas' => $anotaciones->map(fn (Anotacion $a) => [
+                    $a->fecha?->format('d-m'), $lista[$a->estudiante_id]->numero_lista ?? '—',
+                    $lista->has($a->estudiante_id) ? $this->nombre($lista[$a->estudiante_id]) : '—',
+                    $a->tipo === 'positiva'
+                        ? ['t' => 'Positiva', 'c' => 'verde']
+                        : ['t' => 'Negativa'.($a->gravedad ? ' · '.(Anotaciones::GRAVEDADES[$a->gravedad] ?? $a->gravedad) : ''), 'c' => $a->gravedad === 'leve' ? 'ambar' : 'rojo'],
+                    Anotaciones::categoria($a->tipo, $a->categoria) ?? '—',
+                    $a->asignatura?->nombre ?? '—',
+                    Str::limit(trim(preg_replace('/\s+/', ' ', $a->descripcion)), 260),
+                    $a->autor?->name ?? '—',
+                ])->all(),
+            ]],
+        ];
+    }
+
     // ── Entrevistas y comunicaciones (libreta) ────────────────
 
     private function entrevistas(): array
@@ -490,6 +647,17 @@ class LibroCurso
         $e = $m->estudiante;
 
         return $e ? trim("{$e->apellido_paterno} {$e->apellido_materno}, {$e->nombres}") : '—';
+    }
+
+    /** 12345678-5 → 12.345.678-5 */
+    private function run(?string $v): string
+    {
+        if (! $v) {
+            return '—';
+        }
+        [$cuerpo, $dv] = array_pad(explode('-', $v), 2, '');
+
+        return number_format((int) $cuerpo, 0, ',', '.').($dv !== '' ? "-{$dv}" : '');
     }
 
     private function pct(float $p): string

@@ -76,16 +76,47 @@
     .verificacion { margin-top: 50px; border: 1px solid #aac2d5; background: #f4f8fb; padding: 10px 12px; font-size: 8px; color: #3d6e96 }
     .verificacion b { color: #0b2440; font-size: 9px }
     .verificacion .hash { font-family: "DejaVu Sans Mono", monospace; font-size: 10px; color: #0b2440 }
+
+    /* Hoja de asistencia (pdf.libro-asistencia) */
+    .asis td, .asis th { border: 1px solid #8fb0c9; padding: 0 2px; height: 11px; font-size: 6.5px; line-height: 10px }
+    .asis th { background: #e7f1f9; color: #275f90; font-size: 5.5px; text-transform: uppercase; height: 9px }
+    .asis td.nom { white-space: nowrap }
+    .asis tr.inactivo td { color: #9aabb8 }
+    .grilla td, .grilla th { text-align: center; padding: 0 }
+    .grilla td.d { width: 2.4% }
+    .grilla th.d { font-size: 5.5px; line-height: 7px }
+    .grilla .finde { background: #e3e8ec }
+    .grilla .habil { background: #f6f3ea }
+    .grilla td.pres { color: #17324a; font-weight: bold }
+    .grilla td.atr { color: #c27a0c; font-weight: bold }
+    .grilla td.aus { color: #bd1f2d; font-weight: bold }
+    .grilla td.tot { background: #f4f8fb; font-weight: bold; color: #0b2440 }
+    .grilla tr.pie td { background: #eef4f9; font-weight: bold; color: #0b2440; font-size: 6px }
+    .grilla tr.pie td.k { text-align: left; padding-left: 3px; font-size: 5.5px; color: #275f90 }
+    .hojaTit { font-family: "DejaVu Serif", serif; font-size: 10px; color: #155d96; text-transform: uppercase; text-align: center; letter-spacing: 1px }
+    .hojaSub { font-size: 7px; color: #3d6e96; text-align: center; margin-bottom: 3px }
+    .hojaSub b { color: #0b2440; font-size: 9px }
 </style>
 </head>
 <body>
 
 <footer>
-    Liber · Libro de clases · {{ $curso->nombre }} · {{ $curso->anio }}
-    · Folio {{ $respaldo->folio }} · Verificación {{ substr($firmas['hash'], 0, 16) }}
+    @if ($respaldo)
+        Liber · Libro de clases · {{ $curso->nombre }} · {{ $curso->anio }}
+        · Folio {{ $respaldo->folio }} · Verificación {{ substr($firmas['hash'], 0, 16) }}
+    @else
+        Liber · Reporte del libro: {{ $reporte }} · {{ $curso->nombre }} · {{ $curso->anio }} · Copia de consulta (el respaldo firmado es el libro completo)
+    @endif
     <span class="der">Generado el {{ $generado }} por {{ $usuario }}</span>
 </footer>
 
+@php
+    // Reporte de una pestaña: sin portada ni cierre; identificación y nómina solo en el reporte "nómina" (sin secciones)
+    $conNomina = ! $reporte || ! $secciones;
+    $hayContenido = $conNomina;
+@endphp
+
+@if (! $reporte)
 {{-- Portada --}}
 <div class="portada salto">
     <div class="eyebrow">LIBER</div>
@@ -99,7 +130,9 @@
     <div class="gris"></div>
     <div class="franja"></div>
 </div>
+@endif
 
+@if ($conNomina)
 {{-- Identificación del curso + asignaturas --}}
 <div class="encabezado"><b>{{ $curso->nombre }} · {{ $curso->anio }}</b><span class="der">Hojas {{ ++$pagina }}–{{ ++$pagina }}</span></div>
 <table class="cols">
@@ -191,9 +224,16 @@
     <div class="titulo">Nómina del curso</div>
     <p class="centro">El curso no tiene estudiantes matriculados.</p>
 @endforelse
+@endif
 
 {{-- Secciones del libro (App\Support\LibroCurso): las mismas que muestra la vista --}}
 @foreach ($secciones as $s)
+    @if ($s['modo'] === 'asistencia')
+        {{-- Hoja de asistencia del libro físico: nómina diaria + asistencia mensual, un mes por hoja --}}
+        @include('pdf.libro-asistencia', ['s' => $s, 'saltoInicial' => $hayContenido])
+        @php $hayContenido = true @endphp
+        @continue
+    @endif
     @php
         // En "pares" ambas tablas avanzan juntas (misma fila a la izquierda y a la derecha)
         $trozos = $s['modo'] === 'pares'
@@ -201,7 +241,8 @@
             : collect([collect($s['tablas'][0]['filas'])->keys()]);
     @endphp
     @foreach ($trozos as $n => $indices)
-        <div style="page-break-before: always"></div>
+        @if ($hayContenido)<div style="page-break-before: always"></div>@endif
+        @php $hayContenido = true @endphp
         <div class="encabezado">
             <b>{{ $s['titulo'] }}{{ $trozos->count() > 1 ? ' · '.($n + 1).'/'.$trozos->count() : '' }}</b>
             <span class="der">{{ $curso->nombre }} · {{ $curso->anio }}</span>
@@ -236,6 +277,7 @@
     @endforeach
 @endforeach
 
+@if ($respaldo)
 {{-- Cierre: firmas y código de verificación --}}
 <div style="page-break-before: always"></div>
 <div class="encabezado"><b>Cierre, firmas y verificación</b><span class="der">Folio {{ $respaldo->folio }}</span></div>
@@ -262,6 +304,7 @@
     Folio {{ $respaldo->folio }} · registrado en el sistema. Si el libro se modifica después de esta fecha, el código del contenido
     cambia: este PDF corresponde exactamente al contenido del {{ $generado }}.
 </div>
+@endif
 
 </body>
 </html>

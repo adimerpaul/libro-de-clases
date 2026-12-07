@@ -21,6 +21,9 @@ class Permisos
     /** Panel en vivo de las marcas de las tarjetas RFID (servidor sockets/). */
     public const VER_RFID = 'rfid.ver';
 
+    /** Asistencia mensual (hoja del libro, PDF y Excel) de todos los cursos; sin él, el docente ve solo los de su carga o jefatura. */
+    public const VER_ASISTENCIA = 'asistencia.ver';
+
     /** Student 360 de todos los cursos; sin él, el docente ve solo los de su carga o jefatura. */
     public const VER_STUDENT360 = 'student360.ver';
 
@@ -68,6 +71,7 @@ class Permisos
         'curriculum' => ['Currículum y OA', 'OA del catálogo curricular'],
         'emocional' => ['Educación emocional', 'sesiones, seguimiento de bienestar, protocolo DEC y diagnóstico socioemocional'],
         'notas' => ['Notas del libro', 'notas de todas las asignaturas (el docente digita las de su carga)'],
+        'anotaciones' => ['Anotaciones', 'anotaciones positivas y negativas del libro (el docente anota en sus cursos)'],
         'multigrado' => ['Aula multigrado', 'planificaciones multigrado (ver: todas y cobertura; editar: revisión UTP)'],
     ];
 
@@ -108,6 +112,10 @@ class Permisos
             'modulo' => null,
             'permisos' => [['name' => self::VER_RFID, 'label' => 'Ver las marcas RFID en tiempo real', 'accion' => null]],
         ], [
+            'grupo' => 'Asistencia mensual',
+            'modulo' => null,
+            'permisos' => [['name' => self::VER_ASISTENCIA, 'label' => 'Ver y exportar (PDF/Excel) la asistencia mensual de todos los cursos', 'accion' => null]],
+        ], [
             'grupo' => 'Student 360',
             'modulo' => null,
             'permisos' => [['name' => self::VER_STUDENT360, 'label' => 'Ver la vista 360 de los estudiantes de todos los cursos', 'accion' => null]],
@@ -142,7 +150,7 @@ class Permisos
 
     public static function todos(): array
     {
-        return array_merge([self::DICTAR_CLASES, self::VER_LIBROS, self::VER_RFID, self::VER_STUDENT360, self::VER_FAMILIA, self::VER_LIBRETAS, self::REPORTAR_EMOCIONAL], ...array_map(fn ($m) => self::crud($m), array_keys(self::MODULOS + self::MODULOS_MENU)));
+        return array_merge([self::DICTAR_CLASES, self::VER_LIBROS, self::VER_RFID, self::VER_ASISTENCIA, self::VER_STUDENT360, self::VER_FAMILIA, self::VER_LIBRETAS, self::REPORTAR_EMOCIONAL], ...array_map(fn ($m) => self::crud($m), array_keys(self::MODULOS + self::MODULOS_MENU)));
     }
 
     /** Crea en BD los permisos del catálogo que falten. */

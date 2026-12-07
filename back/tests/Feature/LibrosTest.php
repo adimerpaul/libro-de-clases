@@ -5,11 +5,13 @@ use App\Models\Asignatura;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\LibroRespaldo;
+use App\Models\MarcaRfid;
 use App\Models\Matricula;
 use App\Models\PieCaso;
 use App\Models\User;
 use App\Support\Permisos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class);
 
@@ -110,4 +112,44 @@ it('cada PDF queda registrado como respaldo con folio y huella verificable', fun
     $this->actingAs($this->utp, 'sanctum')->getJson("/api/libros/verificar/{$hash}")->assertOk()->assertJsonPath('folio', $respaldo->folio);
     // El docente sin ese curso no puede verificarlo
     $this->actingAs($this->jefe, 'sanctum')->getJson("/api/libros/verificar/{$hash}")->assertNotFound();
+});
+
+it('arma la hoja de asistencia mensual del libro físico con marcas y totales diarios', function () {
+    $anio = $this->conCarga->anio;
+    [$uno, $dos] = Matricula::where('curso_id', $this->conCarga->id)->orderBy('numero_lista')->get()->map->estudiante;
+    // Lunes 6 de abril (o el primer día hábil): el N° 1 llega a tiempo y el N° 2 no viene
+    $dia = Carbon::create($anio, 4, 6);
+    while ($dia->isWeekend()) {
+        $dia->addDay();
+    }
+    MarcaRfid::create(['codigo' => 'X', 'estudiante_id' => $uno->id, 'curso_id' => $this->conCarga->id, 'lector' => 'Portal', 'tipo' => 'entrada', 'marcado_en' => $dia->copy()->setTime(7, 50)]);
+
+    $s = collect($this->actingAs($this->utp, 'sanctum')->getJson("/api/libros/{$this->conCarga->id}")->json('secciones'))->firstWhere('clave', 'asistencia');
+    $abril = collect($s['meses'])->firstWhere('mes', 4);
+    $i = $dia->day - 1;
+
+    expect($s['modo'])->toBe('asistencia')
+        ->and($s['nomina'][0]['apellidos'])->toBe('Araya Rojas')
+        ->and($abril['lectivos'])->toBe(1)
+        ->and($abril['filas'][0]['marcas'][$i])->toBe('p')
+        ->and($abril['filas'][1]['marcas'][$i])->toBe('x')
+        ->and([$abril['totales']['asist'][$i], $abril['totales']['inasist'][$i], $abril['totales']['matric'][$i]])->toBe([1, 1, 2]);
+});
+
+it('exporta el reporte de una pestaña sin registrar respaldo, y certificados por estudiante', function () {
+    $this->actingAs($this->utp, 'sanctum')->get("/api/libros/{$this->conCarga->id}/pdf?seccion=asistencia")
+        ->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->actingAs($this->utp, 'sanctum')->get("/api/libros/{$this->conCarga->id}/pdf?seccion=nomina")->assertOk();
+    $this->actingAs($this->utp, 'sanctum')->getJson("/api/libros/{$this->conCarga->id}/pdf?seccion=no-existe")->assertNotFound();
+    expect(LibroRespaldo::count())->toBe(0);
+
+    $est = Matricula::where('curso_id', $this->conCarga->id)->first()->estudiante_id;
+    foreach (['alumno_regular', 'asistencia', 'notas'] as $tipo) {
+        $this->actingAs($this->utp, 'sanctum')->get("/api/libros/{$this->conCarga->id}/certificados?tipo={$tipo}&estudiantes[]={$est}")
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+    $this->actingAs($this->utp, 'sanctum')->getJson("/api/libros/{$this->conCarga->id}/certificados?tipo=otro")->assertUnprocessable();
+    $this->actingAs($this->utp, 'sanctum')->getJson("/api/libros/{$this->conCarga->id}/certificados?tipo=alumno_regular&estudiantes[]=999999")->assertUnprocessable();
+    // El docente no saca certificados de un curso ajeno
+    $this->actingAs($this->docente, 'sanctum')->getJson("/api/libros/{$this->conJefatura->id}/certificados?tipo=alumno_regular")->assertNotFound();
 });

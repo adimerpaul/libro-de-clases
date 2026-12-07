@@ -14,10 +14,12 @@ export const MENU = [
     title: 'Docencia',
     links: [
       { key: 'libro', title: 'Libro de clases', icon: 'fas fa-book', link: '/libros', permiso: ['libros.ver', 'clases.dictar'], desc: 'Asistencia, leccionario, evaluaciones y observaciones en formato físico-digital.' },
+      { key: 'asistencia', title: 'Asistencia mensual', icon: 'fas fa-clipboard-user', link: '/asistencia', permiso: ['asistencia.ver', 'clases.dictar'], desc: 'Hoja mensual de asistencia por curso (control de subvenciones), exportable a Excel y PDF.' },
       { key: 'planificador', title: 'Planificador', icon: 'far fa-calendar-days', link: '/planificador', permiso: 'clases.dictar', desc: 'Curso/nivel → asignatura → OA. El OA elegido precarga contenidos, indicadores, inicio, desarrollo y cierre.' },
       { key: 'multigrado', title: 'Aula Multigrado', icon: 'fas fa-seedling', link: '/multigrado', permiso: ['multigrado.ver', 'multigrado.crear', 'clases.dictar'], desc: 'Planificación articulada para varios cursos, OA diferenciados, gestión simultánea, recursos, evaluación y Microcentro.' },
       { key: 'curriculum', title: 'Currículum y OA', icon: 'fas fa-bullseye', link: '/curriculum', permiso: 'curriculum.ver', desc: 'Navegación por Parvularia, Básica, Media HC y TP. OA → contenidos → competencias → indicadores → instrumentos, desde un catálogo versionado del Mineduc.' },
       { key: 'notas', title: 'Notas', icon: 'fas fa-table-list', link: '/notas', permiso: ['notas.ver', 'clases.dictar'], desc: 'Planilla de notas por curso y asignatura como en el libro físico: evaluaciones, promedios semestrales y anual.' },
+      { key: 'anotaciones', title: 'Anotaciones', icon: 'fas fa-thumbs-up', link: '/anotaciones', permiso: ['anotaciones.ver', 'anotaciones.crear', 'clases.dictar'], desc: 'Hoja de vida: anotaciones positivas y negativas (con gravedad según el RIE) que quedan en el libro de clases del curso.' },
       { key: 'evaluaciones', title: 'Evaluaciones + corrector', icon: 'fas fa-flask', link: '/evaluaciones', permiso: 'clases.dictar', desc: 'Crea instrumentos por asignatura y OA, y corrige con criterios vinculados al OA.' },
       { key: 'recursos', title: 'Biblioteca', icon: 'fas fa-toolbox', link: '/recursos', permiso: ['recursos.ver', 'clases.dictar'], desc: 'Actividades, presentaciones, guías, material didáctico, videos y apoyos DUA/PIE organizados por nivel, asignatura y OA.' },
     ],
@@ -43,7 +45,7 @@ export const MENU = [
   {
     title: 'Operación',
     links: [
-      { key: 'rfid', title: 'Asistencia', icon: 'fas fa-tower-broadcast', link: '/rfid', permiso: ['rfid.ver', 'clases.dictar'], desc: 'El evento físico no es la asistencia oficial: el motor propone y los casos inciertos los valida una persona autorizada.' },
+      { key: 'rfid', title: 'Asistencia',icon: 'fas fa-tower-broadcast', link: '/rfid', permiso: ['rfid.ver', 'clases.dictar'], desc: 'El evento físico no es la asistencia oficial: el motor propone y los casos inciertos los valida una persona autorizada.' },
       { key: 'retiros', title: 'Retiro estudiantes', icon: 'fas fa-door-open', link: '/retiros', permiso: 'matriculas.ver', desc: 'Baja de estudiantes del año escolar (retiro o traslado) con fecha, motivo y trazabilidad.' },
     ],
   },

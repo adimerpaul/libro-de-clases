@@ -46,6 +46,21 @@ class Student360
             ->values();
     }
 
+    /**
+     * Registro diario de un curso para la hoja de asistencia mensual del libro:
+     * [Y-m-d => [estudiante_id => true (presente) | 'atraso']]. Las claves son los días lectivos.
+     */
+    public static function diario(int $cursoId, int $anio): array
+    {
+        $res = [];
+        foreach (self::entradas([$cursoId], $anio) as $f) {
+            $res[$f->dia][$f->estudiante_id] = self::esAtraso($f->primera) ? 'atraso' : true;
+        }
+        ksort($res);
+
+        return $res;
+    }
+
     /** Días lectivos (fechas) de cada curso: [curso_id => [Y-m-d, …]]. */
     public static function diasLectivos(array $cursoIds, int $anio): array
     {

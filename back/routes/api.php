@@ -12,6 +12,8 @@ use App\Http\Controllers\Admin\MatriculaController;
 use App\Http\Controllers\Admin\RecursoController;
 use App\Http\Controllers\Admin\RolController;
 use App\Http\Controllers\Admin\UsuarioController;
+use App\Http\Controllers\AnotacionController;
+use App\Http\Controllers\Asistencia\AsistenciaMensualController;
 use App\Http\Controllers\Asistencia\RfidController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Biblioteca\BibliotecaController;
@@ -115,6 +117,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [LibroController::class, 'index']);
         Route::get('/{curso}', [LibroController::class, 'show'])->whereNumber('curso');
         Route::get('/{curso}/pdf', [LibroController::class, 'pdf'])->whereNumber('curso');
+        Route::get('/{curso}/certificados', [LibroController::class, 'certificados'])->whereNumber('curso');
         Route::get('/verificar/{hash}', [LibroController::class, 'verificar'])->where('hash', '[a-f0-9]{64}');
     });
 
@@ -130,6 +133,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{estudiante}', [LibretaController::class, 'show'])->whereNumber('estudiante');
         Route::post('/{estudiante}/entradas', [LibretaController::class, 'store'])->whereNumber('estudiante')->middleware('throttle:30,1');
         Route::post('/entradas/{entrada}/responder', [LibretaController::class, 'responder'])->whereNumber('entrada');
+    });
+
+    // ── Anotaciones positivas y negativas (hoja de vida del libro): anotaciones.ver todas; el docente, sus cursos ──
+    Route::prefix('anotaciones')->middleware('permiso:anotaciones.ver,anotaciones.crear,'.Permisos::DICTAR_CLASES)->group(function () {
+        Route::get('/catalogos', [AnotacionController::class, 'catalogos']);
+        Route::get('/cursos/{curso}/nomina', [AnotacionController::class, 'nomina'])->whereNumber('curso');
+        Route::get('/', [AnotacionController::class, 'index']);
+        Route::post('/', [AnotacionController::class, 'store']);
+        Route::put('/{anotacion}', [AnotacionController::class, 'update'])->whereNumber('anotacion');
+        Route::delete('/{anotacion}', [AnotacionController::class, 'destroy'])->whereNumber('anotacion');
     });
 
     // ── Educación emocional: plan, sesiones, seguimiento de bienestar (confidencial), protocolo DEC y diagnóstico DIA ──
@@ -176,6 +189,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/filtros', [Student360Controller::class, 'filtros']);
         Route::get('/', [Student360Controller::class, 'index']);
         Route::get('/{estudiante}', [Student360Controller::class, 'show'])->whereNumber('estudiante');
+    });
+
+    // ── Asistencia mensual por curso (hoja del libro, PDF y Excel): todos con "asistencia.ver"; el docente, sus cursos ──
+    Route::prefix('asistencia')->middleware('permiso:'.Permisos::VER_ASISTENCIA.','.Permisos::DICTAR_CLASES)->group(function () {
+        Route::get('/filtros', [AsistenciaMensualController::class, 'filtros']);
+        Route::get('/{curso}', [AsistenciaMensualController::class, 'show'])->whereNumber('curso');
+        Route::get('/{curso}/pdf', [AsistenciaMensualController::class, 'pdf'])->whereNumber('curso');
+        Route::get('/{curso}/excel', [AsistenciaMensualController::class, 'excel'])->whereNumber('curso');
     });
 
     // ── Asistencia RFID: panel en vivo (todos con "rfid.ver"; el docente, sus cursos); cada marca se avisa al socket ──

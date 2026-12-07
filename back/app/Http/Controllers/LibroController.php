@@ -7,6 +7,8 @@ use App\Models\LibroRespaldo;
 use App\Support\ColegioActual;
 use App\Support\LibroCurso;
 use App\Support\Permisos;
+use App\Support\PlanillaNotas;
+use App\Support\Student360;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -72,6 +74,21 @@ class LibroController extends Controller
         $secciones = $libro->secciones();
         $firmas = $libro->firmas($secciones);
 
+        // Reporte de una pestaña (?seccion=asistencia, notas, nomina…): sin portada ni firmas y sin respaldo
+        if ($request->filled('seccion')) {
+            $clave = (string) $request->query('seccion');
+            $grupo = $clave === 'nomina' ? [] : $this->grupo($secciones, $clave);
+            abort_if($clave !== 'nomina' && ! $grupo, 404, 'El libro no tiene esa sección.');
+            $titulo = $clave === 'nomina' ? 'Identificación y nómina' : $grupo[0]['titulo'];
+
+            $contenido = $this->renderPdf($request, $curso, $grupo, $firmas, null, $titulo);
+
+            return response($contenido, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="'.Str::slug("{$titulo} {$curso->nombre} {$curso->anio}").'.pdf"',
+            ]);
+        }
+
         // El respaldo solo queda si el PDF se generó (su folio va impreso en el PDF)
         [$respaldo, $contenido] = DB::transaction(function () use ($request, $curso, $secciones, $firmas) {
             $numero = LibroRespaldo::withTrashed()->where('curso_id', $curso->id)->count() + 1;
@@ -112,9 +129,79 @@ class LibroController extends Controller
         };
     }
 
-    private function renderPdf(Request $request, Curso $curso, array $secciones, array $firmas, LibroRespaldo $respaldo): string
+    /**
+     * Secciones de una pestaña del libro: la que tiene esa clave y las siguientes sin pestaña propia
+     * (p. ej. "asistencia" + su resumen anual, "notas" + la hoja de cada asignatura), como en la vista.
+     */
+    private function grupo(array $secciones, string $clave): array
+    {
+        $grupo = [];
+        foreach ($secciones as $s) {
+            if ($s['clave'] === $clave) {
+                $grupo[] = $s;
+            } elseif ($grupo && empty($s['pestana'])) {
+                $grupo[] = $s;
+            } elseif ($grupo) {
+                break;
+            }
+        }
+
+        return $grupo;
+    }
+
+    /**
+     * Certificados por estudiante en un solo PDF (una hoja cada uno), firmados por Dirección:
+     * alumno regular, asistencia o calificaciones. ?estudiantes[]=ID (vacío = matrícula activa).
+     */
+    public function certificados(Request $request, int $curso)
+    {
+        $datos = $request->validate([
+            'tipo' => 'required|in:'.implode(',', array_keys(self::CERTIFICADOS)),
+            'estudiantes' => 'nullable|array',
+            'estudiantes.*' => 'integer',
+        ]);
+        set_time_limit(180);
+
+        $curso = $this->cargar($request, $curso);
+        $matriculas = $curso->matriculas->filter(fn ($m) => empty($datos['estudiantes'])
+            ? $m->estado === 'activa'
+            : in_array($m->estudiante_id, $datos['estudiantes'], false))->values();
+        abort_if($matriculas->isEmpty(), 422, 'Selecciona al menos un estudiante del curso.');
+
+        $tipo = $datos['tipo'];
+        $asistencia = $tipo === 'asistencia' ? Student360::asistencia($matriculas, $curso->anio) : [];
+        $planillas = $tipo === 'notas' ? PlanillaNotas::delCurso($curso->id) : collect();
+        $firmas = (new LibroCurso($curso, $request->user()))->firmas([]);
+
+        $contenido = Pdf::loadView('pdf.certificados', [
+            'tipo' => $tipo,
+            'tituloCertificado' => self::CERTIFICADOS[$tipo],
+            'curso' => $curso,
+            'matriculas' => $matriculas,
+            'asistencia' => $asistencia,
+            'planillas' => $planillas,
+            'director' => $firmas['firmantes'][2]['nombre'] ?? null,
+            'establecimiento' => ColegioActual::establecimiento($curso->colegio),
+            'fecha' => now(),
+            'usuario' => $request->user()->name,
+        ])->setPaper('letter', 'portrait')->setOption('isFontSubsettingEnabled', true)->output();
+
+        return response($contenido, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.Str::slug("certificados {$tipo} {$curso->nombre} {$curso->anio}").'.pdf"',
+        ]);
+    }
+
+    public const CERTIFICADOS = [
+        'alumno_regular' => 'Certificado de alumno regular',
+        'asistencia' => 'Certificado de asistencia',
+        'notas' => 'Certificado de calificaciones',
+    ];
+
+    private function renderPdf(Request $request, Curso $curso, array $secciones, array $firmas, ?LibroRespaldo $respaldo, ?string $reporte = null): string
     {
         return Pdf::loadView('pdf.libro', [
+            'reporte' => $reporte,
             'curso' => $curso,
             'activas' => $curso->matriculas->where('estado', 'activa'),
             'tramos' => $curso->matriculas->chunk(22),

@@ -35,7 +35,7 @@ class DatabaseSeeder extends Seeder
             ])->syncRoles($roles);
         }
 
-        $this->call([DatosAcademicosSeeder::class, TrabajoDocenteSeeder::class, EstudiantesSeeder::class, BibliotecaSeeder::class, TarjetasRfidSeeder::class, AsistenciaDemoSeeder::class, PieSeeder::class, FamiliaSeeder::class, LibretaSeeder::class, EmocionalSeeder::class, MultigradoSeeder::class,
+        $this->call([DatosAcademicosSeeder::class, TrabajoDocenteSeeder::class, EstudiantesSeeder::class, BibliotecaSeeder::class, TarjetasRfidSeeder::class, AsistenciaDemoSeeder::class, PieSeeder::class, FamiliaSeeder::class, LibretaSeeder::class, EmocionalSeeder::class, MultigradoSeeder::class, AnotacionesSeeder::class,
             // Al final: tres colegios más con datos ficticios (los anteriores pueblan el colegio principal)
             ColegiosDemoSeeder::class, PlanificacionesDemoSeeder::class]);
 

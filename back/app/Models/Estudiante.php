@@ -43,6 +43,7 @@ class Estudiante extends Model implements Auditable
             $e->notas()->get()->each->delete();
             $e->alertasBienestar()->get()->each->delete();
             $e->diagnosticosSocioemocionales()->get()->each->delete();
+            Anotacion::where('estudiante_id', $e->id)->get()->each->delete();
         });
     }
 

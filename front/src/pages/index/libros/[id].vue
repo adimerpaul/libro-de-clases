@@ -8,10 +8,38 @@
         <p>Hojea el libro como uno físico: portada, identificación del curso y nómina con sus apoderados. Haz clic en un estudiante para ver su ficha.</p>
       </div>
       <div class="row q-gutter-sm">
+        <q-btn
+          v-if="actual?.pestana === 'ANOTAC.' && (proxy.$auth.hasPermission('anotaciones.crear') || proxy.$auth.hasPermission('clases.dictar'))"
+          no-caps unelevated class="btnPrimary" icon="fas fa-plus" label="Nueva anotación" :to="`/anotaciones?curso=${route.params.id}&nueva=1`"
+        />
         <q-btn no-caps outline color="primary" icon="fas fa-rotate" label="Actualizar libro" :loading="actualizando" :disable="!curso" @click="cargar(true)">
           <q-tooltip>Vuelve a compilar el libro con lo último registrado (asistencia RFID, leccionario, notas…)</q-tooltip>
         </q-btn>
-        <q-btn no-caps outline color="negative" icon="fas fa-file-pdf" label="Exportar PDF" :loading="exportando" :disable="!curso" @click="exportarPdf" />
+        <q-btn-dropdown no-caps outline color="negative" icon="fas fa-file-pdf" label="Exportar PDF" :loading="exportando" :disable="!curso">
+          <q-list dense class="menuExportar">
+            <q-item clickable v-close-popup @click="exportarPdf()">
+              <q-item-section avatar><q-icon name="fas fa-book" color="negative" /></q-item-section>
+              <q-item-section>
+                <q-item-label>Libro de clases completo</q-item-label>
+                <q-item-label caption>Todas las pestañas en un PDF, con firmas y folio de respaldo</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-separator />
+            <q-item-label header>Reportes por pestaña</q-item-label>
+            <q-item v-for="r in reportes" :key="r.clave" clickable v-close-popup @click="exportarPdf(r)">
+              <q-item-section avatar><q-icon :name="r.icono" color="primary" size="15px" /></q-item-section>
+              <q-item-section>{{ r.titulo }}</q-item-section>
+            </q-item>
+            <q-separator />
+            <q-item clickable v-close-popup @click="abrirCertificados">
+              <q-item-section avatar><q-icon name="fas fa-stamp" color="primary" /></q-item-section>
+              <q-item-section>
+                <q-item-label>Certificados por estudiante…</q-item-label>
+                <q-item-label caption>Alumno regular, asistencia o calificaciones</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </q-btn-dropdown>
         <q-btn no-caps flat icon="fas fa-chevron-left" label="Anterior" :disable="hoja === 0" @click="pasar(-1)" />
         <q-btn no-caps unelevated class="btnPrimary" icon-right="fas fa-chevron-right" label="Siguiente" :disable="hoja === hojas.length - 1" @click="pasar(1)" />
       </div>
@@ -118,6 +146,73 @@
           </section>
         </div>
 
+        <!-- Asistencia como el libro físico: nómina para registro diario + asistencia mensual (días 1–31) -->
+        <div v-else-if="actual.tipo === 'asistencia'" class="spread">
+          <section class="paper left">
+            <div class="watermark">LIBER</div>
+            <div class="bookTitle chico">Nómina para registro de asistencia diaria</div>
+            <div class="asisSub">Curso <b>{{ curso.nombre }}</b> · {{ actual.mes.nombre }} {{ curso.anio }}</div>
+            <table class="paperTable asis">
+              <thead>
+                <tr><th>N°</th><th>N° matr.</th><th>Ingr.</th><th>Retiro</th><th class="izq">Apellidos</th><th class="izq">Nombres</th><th>Sexo</th><th>R.U.N.</th><th>F. nac.</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="e in actual.nomina" :key="e.n" :class="{ inactivo: !e.activa }">
+                  <td class="centro">{{ e.n }}</td>
+                  <td class="centro">{{ e.matricula }}</td>
+                  <td class="centro">{{ e.ingreso }}</td>
+                  <td class="centro">{{ e.retiro }}</td>
+                  <td class="corto" :title="e.apellidos">{{ e.apellidos }}</td>
+                  <td class="corto" :title="e.nombres">{{ e.nombres }}</td>
+                  <td class="centro">{{ e.sexo }}</td>
+                  <td class="centro nowrap">{{ e.run }}</td>
+                  <td class="centro nowrap">{{ e.nacimiento }}</td>
+                </tr>
+                <tr v-if="!actual.nomina.length"><td colspan="9" class="centro sinRegistros">El curso no tiene estudiantes matriculados</td></tr>
+              </tbody>
+            </table>
+            <div class="pageNo">{{ 2 * hoja - 1 }}</div>
+          </section>
+          <section class="paper right">
+            <div class="watermark">LIBER</div>
+            <div class="bookTitle chico">Asistencia mensual</div>
+            <div class="asisSub">
+              (Control de subvenciones) · Mes <b>{{ actual.mes.nombre }}</b> de <b>{{ curso.anio }}</b> ·
+              <span class="m-p">•</span> presente <span class="m-a">•</span> atraso <span class="m-x">X</span> ausente
+            </div>
+            <table class="paperTable asis grilla">
+              <thead>
+                <tr>
+                  <th rowspan="2">N°</th>
+                  <th v-for="d in 31" :key="d" rowspan="2" class="dia" :class="tipoDia(actual.mes.dias[d - 1])">
+                    {{ actual.mes.dias[d - 1]?.d }}<br>{{ actual.mes.dias[d - 1]?.letra }}
+                  </th>
+                  <th colspan="3">Total</th>
+                </tr>
+                <tr><th>As.</th><th>In.</th><th>Días</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="f in actual.filas" :key="f.n">
+                  <td class="centro">{{ f.n }}</td>
+                  <td v-for="d in 31" :key="d" :class="f.marcas[d - 1] ? `m-${f.marcas[d - 1]}` : tipoDia(actual.mes.dias[d - 1])">{{ MARCA[f.marcas[d - 1]] }}</td>
+                  <td class="tot">{{ f.dias ? f.asist : '' }}</td>
+                  <td class="tot">{{ f.dias ? (f.inasist || '–') : '' }}</td>
+                  <td class="tot">{{ f.dias || '' }}</td>
+                </tr>
+                <template v-if="actual.ultimo">
+                  <tr v-for="(rotulo, k) in TOTALES_DIA" :key="k" class="totalDia">
+                    <td class="rotulo">{{ rotulo }}</td>
+                    <td v-for="d in 31" :key="d" :class="tipoDia(actual.mes.dias[d - 1])">{{ actual.mes.totales[k][d - 1] ?? '' }}</td>
+                    <td colspan="3" class="tot">{{ actual.mes.totales[`suma_${k}`] }}</td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+            <div v-if="!actual.mes.lectivos" class="notaSeccion q-mt-sm">Sin días lectivos con registro en este mes.</div>
+            <div class="pageNo">{{ 2 * hoja }}</div>
+          </section>
+        </div>
+
         <!-- Cierre: firmas y código de verificación del respaldo -->
         <div v-else-if="actual.tipo === 'firmas'" class="spread">
           <section class="paper left">
@@ -216,6 +311,28 @@
       </div>
     </div>
 
+    <!-- Certificados por estudiante (un PDF con una hoja por estudiante) -->
+    <q-dialog v-model="certificados.abierto">
+      <q-card class="formCard">
+        <q-card-section class="row items-center">
+          <div class="formTitle col">Certificados · {{ curso?.nombre }} {{ curso?.anio }}</div>
+          <q-btn flat round dense icon="fas fa-xmark" v-close-popup />
+        </q-card-section>
+        <q-card-section class="q-pt-none q-gutter-md">
+          <q-option-group v-model="certificados.tipo" :options="TIPOS_CERTIFICADO" type="radio" />
+          <q-select
+            v-model="certificados.estudiantes" :options="opcionesEstudiantes" emit-value map-options multiple use-chips
+            outlined dense label="Estudiantes" hint="Vacío = todos los estudiantes con matrícula activa"
+          />
+          <div class="text-caption text-grey-7">Se genera un solo PDF con un certificado por estudiante, con la firma de Dirección.</div>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat no-caps label="Cancelar" v-close-popup />
+          <q-btn unelevated no-caps class="btnPrimary" icon="fas fa-file-pdf" label="Generar PDF" :loading="exportando" @click="generarCertificados" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
     <!-- Ficha del estudiante -->
     <q-dialog :model-value="!!ficha" @update:model-value="v => { if (!v) ficha = null }">
       <q-card v-if="ficha" class="formCard">
@@ -284,6 +401,12 @@ const activas = computed(() => (curso.value?.matriculas || []).filter(m => m.est
 const FILAS_HOJA = 17
 const FILAS_PRIMERA = 11
 
+// Hoja de asistencia mensual: estudiantes por doble página, marcas y totales diarios
+const FILAS_ASISTENCIA = 18
+const MARCA = { p: '•', a: '•', x: 'X' }
+const TOTALES_DIA = { asist: 'Asist.', inasist: 'Inas.', matric: 'Matr.' }
+const tipoDia = d => (!d ? 'finde' : d.tipo === 'lectivo' ? '' : d.tipo)
+
 /** Corta las filas en hojas: la primera con menos filas (lleva resumen). La sección puede fijar [primera, resto] (filas altas). */
 function cortar (filas, [primera, porHoja] = [FILAS_PRIMERA, FILAS_HOJA]) {
   const trozos = [filas.slice(0, primera)]
@@ -298,6 +421,21 @@ function cortar (filas, [primera, porHoja] = [FILAS_PRIMERA, FILAS_HOJA]) {
  */
 function hojasDeSeccion (s) {
   const pestana = s.pestana
+  // Asistencia como el libro físico: una doble página por mes (y por cada FILAS_ASISTENCIA estudiantes)
+  if (s.modo === 'asistencia') {
+    const res = []
+    for (const mes of s.meses) {
+      const tramos = Math.max(1, Math.ceil(s.nomina.length / FILAS_ASISTENCIA))
+      for (let t = 0; t < tramos; t++) {
+        const desde = t * FILAS_ASISTENCIA
+        res.push({ tipo: 'asistencia', pestana, mes, ultimo: t === tramos - 1,
+          titulo: `Asistencia · ${mes.nombre}` + (tramos > 1 ? ` · ${t + 1}/${tramos}` : ''),
+          nomina: s.nomina.slice(desde, desde + FILAS_ASISTENCIA), filas: mes.filas.slice(desde, desde + FILAS_ASISTENCIA) })
+      }
+    }
+    if (res.length) res[0].indice = true
+    return res
+  }
   const base = (t, filas, i) => ({
     titulo: s.titulo,
     subtitulo: t.titulo,
@@ -360,18 +498,54 @@ const pestanas = computed(() => {
   return vistas
 })
 
+// Reportes por pestaña del menú "Exportar PDF": nómina + cada pestaña que trae el libro (con sus secciones sin pestaña)
+const ICONOS_REPORTE = { asistencia: 'fas fa-calendar-check', leccionario: 'fas fa-chalkboard', planificaciones: 'fas fa-list-check',
+  notas: 'fas fa-star-half-stroke', pie: 'fas fa-puzzle-piece', socioemocional: 'fas fa-heart', entrevistas: 'fas fa-comments', anotaciones: 'fas fa-pen-to-square' }
+const reportes = computed(() => [
+  { clave: 'nomina', titulo: 'Identificación y nómina del curso', icono: 'fas fa-users' },
+  ...(curso.value?.secciones || []).filter(s => s.pestana)
+    .map(s => ({ clave: s.clave, titulo: s.titulo, icono: ICONOS_REPORTE[s.clave] || 'fas fa-file-lines' })),
+])
+
+// Certificados por estudiante
+const TIPOS_CERTIFICADO = [
+  { value: 'alumno_regular', label: 'Certificado de alumno regular' },
+  { value: 'asistencia', label: 'Certificado de asistencia' },
+  { value: 'notas', label: 'Certificado de calificaciones (parciales del año)' },
+]
+const certificados = ref({ abierto: false, tipo: 'alumno_regular', estudiantes: [] })
+const opcionesEstudiantes = computed(() => (curso.value?.matriculas || []).map(m => ({
+  value: m.estudiante_id,
+  label: `${m.numero_lista}. ${m.estudiante.apellido_paterno} ${m.estudiante.apellido_materno || ''}, ${m.estudiante.nombres}${m.estado !== 'activa' ? ` (${estadoTxt[m.estado].toLowerCase()})` : ''}`,
+})))
+function abrirCertificados () {
+  certificados.value = { abierto: true, tipo: certificados.value.tipo, estudiantes: [] }
+}
+function generarCertificados () {
+  const { tipo, estudiantes } = certificados.value
+  descargar(`libros/${route.params.id}/certificados`, { tipo, estudiantes }, `certificados-${tipo}`)
+    .then(ok => { if (ok) certificados.value.abierto = false })
+}
+
 // El PDF lo arma Laravel (DomPDF); se pide como blob porque la ruta exige el token
 const exportando = ref(false)
-function exportarPdf () {
+function exportarPdf (reporte = null) {
+  return reporte
+    ? descargar(`libros/${route.params.id}/pdf`, { seccion: reporte.clave }, reporte.titulo)
+    : descargar(`libros/${route.params.id}/pdf`, {}, 'libro')
+}
+
+function descargar (ruta, params, nombre) {
   exportando.value = true
-  proxy.$axios.get(`libros/${route.params.id}/pdf`, { responseType: 'blob' })
+  return proxy.$axios.get(ruta, { params, responseType: 'blob' })
     .then(res => {
       const url = URL.createObjectURL(res.data)
       const a = document.createElement('a')
       a.href = url
-      a.download = `libro-${curso.value.nombre}-${curso.value.anio}.pdf`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, '-')
+      a.download = `${nombre}-${curso.value.nombre}-${curso.value.anio}.pdf`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, '-')
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
+      return true
     })
     .catch(async err => {
       // Con responseType blob el error también llega como blob: se lee para mostrar el mensaje real
@@ -387,6 +561,7 @@ function exportarPdf () {
           : status
             ? `No se pudo generar el PDF (error ${status} del servidor)`
             : mensajeError(err))
+      return false
     })
     .finally(() => { exportando.value = false })
 }
@@ -531,6 +706,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', teclas))
 .turn { width: 39px; height: 39px; border-radius: 50%; border: 0; background: #fff; color: #183c5c; box-shadow: 0 6px 18px #0005; cursor: pointer }
 .turn:disabled { opacity: .45; cursor: default }
 .bookIndicator { background: #0a1c2bd9; color: #fff; border-radius: 999px; padding: 7px 14px; font-size: 11px; min-width: 200px; text-align: center }
+
+/* Hoja de asistencia mensual (formato del libro físico) */
+.asisSub { text-align: center; font-size: 10px; color: #3d6e96; margin: -3px 0 6px; position: relative; z-index: 1 }
+.asisSub b { color: #0b2440 }
+.paperTable.asis th, .paperTable.asis td { padding: 0 3px; height: 17px; font-size: 9px; line-height: 1.1 }
+.paperTable.asis th { font-size: 7px; padding: 2px 2px }
+.paperTable.asis td.corto { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.paperTable.grilla { table-layout: fixed }
+.paperTable.grilla th, .paperTable.grilla td { padding: 0; text-align: center }
+.paperTable.grilla th:first-child { width: 20px }
+.paperTable.grilla th.dia { font-size: 6.5px; line-height: 1.05 }
+.paperTable.grilla .finde { background: #dfe5ea }
+.paperTable.grilla .habil { background: #f3efe3 }
+.paperTable.grilla td.tot { background: #eef4f9; font-weight: 800; color: #0b2440 }
+.paperTable.grilla tr.totalDia td { background: #f4f8fb; font-weight: 800; color: #0b2440; font-size: 8px }
+.paperTable.grilla tr.totalDia td.rotulo { font-size: 6.5px; color: #275f90; text-transform: uppercase }
+.m-p { color: #17324a; font-weight: 900 }
+.m-a { color: #d08a12; font-weight: 900 }
+.m-x { color: #bd1f2d; font-weight: 900 }
+.menuExportar { min-width: 320px }
 
 /* Ficha */
 .fichaHead { display: flex; align-items: center; gap: 12px }

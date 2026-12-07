@@ -30,6 +30,7 @@ class Curso extends Model implements Auditable
             SesionSocioemocional::where('curso_id', $curso->id)->get()->each->delete();
             DiagnosticoSocioemocional::where('curso_id', $curso->id)->get()->each->delete();
             PieLibroHoja::where('curso_id', $curso->id)->get()->each->delete();
+            Anotacion::where('curso_id', $curso->id)->get()->each->delete();
         });
     }
 
