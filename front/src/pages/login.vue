@@ -126,6 +126,7 @@ const DEMO = {
   UTP: 'utp@demo.cl',
   'Educadora diferencial': 'pie@demo.cl',
   Docente: 'docente@demo.cl',
+  Estudiante: 'estudiante@demo.cl',
 }
 
 function leerPerfil () {

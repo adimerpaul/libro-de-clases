@@ -27,7 +27,7 @@
       </div>
 
       <div class="kpiLine">
-        <div class="kpiMini"><b>{{ detalle?.asistencia.porcentaje ?? '—' }}{{ detalle?.asistencia.porcentaje != null ? '%' : '' }}</b><small>asistencia del mes (RFID)</small></div>
+        <div class="kpiMini"><b>{{ detalle?.asistencia.porcentaje ?? '—' }}{{ detalle?.asistencia.porcentaje != null ? '%' : '' }}</b><small>asistencia del mes</small></div>
         <div class="kpiMini"><b :class="claseNota(detalle?.notas.promedio)">{{ nota(detalle?.notas.promedio) }}</b><small>promedio general</small></div>
         <div class="kpiMini"><b>{{ detalle?.notas.total ?? '—' }}</b><small>notas registradas</small></div>
         <div class="kpiMini"><b :class="{ warn: detalle?.asistencia.atrasos }">{{ detalle?.asistencia.atrasos ?? '—' }}</b><small>atrasos este mes</small></div>
@@ -81,6 +81,7 @@
               <template v-if="detalle.asistencia.hoy.entrada">
                 Hoy: {{ ETIQUETAS[detalle.asistencia.hoy.propuesta] }} · entrada {{ detalle.asistencia.hoy.entrada }}{{ detalle.asistencia.hoy.dentro ? ' · en el establecimiento' : ' · ya salió' }}
               </template>
+              <template v-else-if="detalle.asistencia.hoy.propuesta">Hoy: {{ ETIQUETAS[detalle.asistencia.hoy.propuesta] }} · registrado por el establecimiento</template>
               <template v-else>Hoy: sin marcación de entrada</template>
             </div>
             <div class="sectionLabel">Últimas marcaciones</div>
@@ -91,7 +92,7 @@
               <span v-if="m.propuesta" class="badge" :class="m.propuesta === 'presente' ? 'ok' : 'warn'">{{ ETIQUETAS[m.propuesta] }}</span>
             </div>
             <div v-if="!detalle.asistencia.ultimas.length" class="subtle">Sin marcaciones este mes.</div>
-            <p class="nota-legal">Registro del lector RFID: es una propuesta; la asistencia oficial la valida el establecimiento.</p>
+            <p class="nota-legal">Según la lista tomada en el curso y, si no hay, el registro del lector de acceso; la asistencia oficial la valida el establecimiento.</p>
           </template>
         </div>
 
@@ -136,7 +137,7 @@ defineOptions({ name: 'FamiliaPage' })
 
 const { proxy } = getCurrentInstance()
 const CLAVE = 'familia.hijo'
-const ETIQUETAS = { presente: 'Presente', atrasado: 'Atrasado' }
+const ETIQUETAS = { presente: 'Presente', atrasado: 'Atrasado', ausente: 'Ausente' }
 
 const hijos = ref([])
 const hijoId = ref(null)

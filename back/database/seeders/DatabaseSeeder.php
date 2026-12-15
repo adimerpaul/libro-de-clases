@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
             ['Carolina Méndez', 'utp@demo.cl', ['UTP']],
             ['Alejandro Rivas', 'direccion@demo.cl', ['Dirección']],
             ['Valentina Torres', 'pie@demo.cl', ['Educadora diferencial']],
-            ['Daniela Paredes', 'inspectoria@demo.cl', []],
+            ['Daniela Paredes', 'inspectoria@demo.cl', ['Inspectoría']],
             ['Paula Contreras', 'sostenedor@demo.cl', []],
             ['Administrador del Sistema', 'admin@demo.cl', ['Administrador']],
         ];
@@ -35,7 +35,7 @@ class DatabaseSeeder extends Seeder
             ])->syncRoles($roles);
         }
 
-        $this->call([DatosAcademicosSeeder::class, TrabajoDocenteSeeder::class, EstudiantesSeeder::class, BibliotecaSeeder::class, TarjetasRfidSeeder::class, AsistenciaDemoSeeder::class, PieSeeder::class, FamiliaSeeder::class, LibretaSeeder::class, EmocionalSeeder::class, MultigradoSeeder::class, AnotacionesSeeder::class,
+        $this->call([DatosAcademicosSeeder::class, TrabajoDocenteSeeder::class, EstudiantesSeeder::class, BibliotecaSeeder::class, TarjetasRfidSeeder::class, AsistenciaDemoSeeder::class, PieSeeder::class, FamiliaSeeder::class, LibretaSeeder::class, EmocionalSeeder::class, MultigradoSeeder::class, AnotacionesSeeder::class, InspectoriaSeeder::class, AulaVirtualSeeder::class,
             // Al final: tres colegios más con datos ficticios (los anteriores pueblan el colegio principal)
             ColegiosDemoSeeder::class, PlanificacionesDemoSeeder::class]);
 

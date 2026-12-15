@@ -2,8 +2,8 @@
   <q-page class="page">
     <div class="pageHead">
       <div>
-        <h1>Simulador de lector RFID</h1>
-        <p>Hace de lector físico: cada pasada la registra Laravel y la avisa al socket. Abre <b>Asistencia RFID</b> en otra pestaña para ver a los estudiantes cruzar el portal.</p>
+        <h1>Simulador de lector</h1>
+        <p>Hace de lector físico: cada pasada la registra Laravel y la avisa al socket. Abre <b>Asistencia</b> en otra pestaña para ver a los estudiantes cruzar el portal.</p>
       </div>
       <div class="row q-gutter-sm">
         <q-btn label="Ver portal en vivo" icon="fas fa-tower-broadcast" no-caps unelevated class="btnPrimary" :href="urlPortal" target="_blank" />
@@ -13,7 +13,7 @@
     <div class="estadoVivo" :class="{ on: conectado }">
       <span class="punto" />
       <b>Socket {{ conectado ? 'conectado' : 'desconectado' }}</b>
-      <span class="subtle">{{ URL_SOCKET }} · evento <code>{{ EVENTO_RFID }}</code></span>
+      <span class="subtle">{{ URL_SOCKET }}</span>
     </div>
 
     <div class="simGrid">
@@ -42,7 +42,7 @@
           <div v-for="e in estudiantes" :key="e.id" class="alumno" :class="estadoDe(e)">
             <span class="datos">
               <b>{{ e.numero_lista }}. {{ e.nombre }}</b>
-              <small>{{ e.codigo || 'Sin tarjeta' }}{{ e.entrada ? ` · entrada ${hora(e.entrada)}` : '' }}</small>
+              <small>{{ codigoVisible(e.codigo) || 'Sin tarjeta' }}{{ e.entrada ? ` · entrada ${hora(e.entrada)}` : '' }}</small>
             </span>
             <q-btn dense flat round icon="fas fa-id-card" color="primary" :disable="!e.codigo" @click="pasar(e.codigo)">
               <q-tooltip>Pasar su tarjeta</q-tooltip>
@@ -56,7 +56,7 @@
       </div>
 
       <div class="column q-gutter-y-md">
-        <div class="card">
+        <div v-if="urlGet" class="card">
           <div class="cardHead"><h3>Por GET (navegador, Postman, lector)</h3></div>
           <p class="subtle q-mt-none">Sin sesión, solo en local (<code>RFID_SIMULADOR_GET</code>). Cada llamada registra la marca y la avisa al socket.</p>
           <div class="urlBox"><code>{{ API }}/rfid/simular?codigo=RFID-000001</code></div>
@@ -89,9 +89,9 @@
 <script setup>
 import { getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { crearSocket, EVENTO_RFID, URL_SOCKET } from '../../../composables/sockets'
+import { codigoVisible, crearSocket, EVENTO_RFID, URL_SOCKET } from '../../../composables/sockets'
 
-definePage({ meta: { title: 'Simulador RFID', permiso: ['rfid.ver', 'clases.dictar'] } })
+definePage({ meta: { title: 'Simulador de lector', permiso: ['rfid.ver', 'clases.dictar'] } })
 defineOptions({ name: 'SimuladorRfidPage' })
 
 const { proxy } = getCurrentInstance()
@@ -143,7 +143,7 @@ function anotar (d) {
     socket: false,
     clase: d.duplicada ? 'repetida' : d.desconocida ? 'desconocida' : '',
     icono: d.duplicada ? 'fas fa-rotate' : d.tipo === 'salida' ? 'fas fa-right-from-bracket' : 'fas fa-right-to-bracket',
-    titulo: d.duplicada ? `${d.nombre || d.codigo}: repetida, se ignora` : (d.nombre || `Tarjeta desconocida ${d.codigo}`),
+    titulo: d.duplicada ? `${d.nombre || codigoVisible(d.codigo)}: repetida, se ignora` : (d.nombre || `Tarjeta desconocida ${codigoVisible(d.codigo)}`),
     meta: d.duplicada ? 'Rebote del lector' : `${hora(d.marcado_en)} · ${d.tipo}${d.propuesta ? ` · ${ETIQUETAS[d.propuesta]}` : ''} · ${d.curso || 'sin curso'}`,
   }, ...envios.value].slice(0, 80)
 }

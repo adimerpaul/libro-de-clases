@@ -2,7 +2,7 @@
   <q-page class="page">
     <div class="pageHead">
       <div>
-        <h1>Presence Engine · RFID</h1>
+        <h1>Asistencia en tiempo real</h1>
         <p>El evento físico no es la asistencia oficial: el motor propone (presente / atrasado) y los casos inciertos los valida una persona autorizada.</p>
       </div>
       <div class="row q-gutter-sm">
@@ -105,7 +105,7 @@
         <div class="alumnos">
           <button
             v-for="e in estudiantes" :key="e.id" type="button" class="alumno"
-            :class="[estadoDe(e), { flash: destello === e.id }]" :title="`Tarjeta ${e.codigo || 'sin tarjeta'}`"
+            :class="[estadoDe(e), { flash: destello === e.id }]" :title="`Tarjeta ${codigoVisible(e.codigo) || 'sin tarjeta'}`"
             :disabled="!e.codigo" @click="simular(e.codigo)"
           >
             <span class="avatar">{{ iniciales(e.nombre) }}</span>
@@ -128,7 +128,7 @@
           <div v-for="m in marcas" :key="m.id" class="marca" :class="{ desconocida: m.desconocida }">
             <q-icon :name="m.desconocida ? 'fas fa-triangle-exclamation' : m.tipo === 'entrada' ? 'fas fa-right-to-bracket' : 'fas fa-right-from-bracket'" />
             <div class="datos">
-              <b>{{ m.desconocida ? `Tarjeta desconocida ${m.codigo}` : m.nombre }}</b>
+              <b>{{ m.desconocida ? `Tarjeta desconocida ${codigoVisible(m.codigo)}` : m.nombre }}</b>
               <small>{{ hora(m.marcado_en) }} · {{ m.tipo }} · {{ m.curso || 'sin curso' }} · {{ m.lector }}</small>
             </div>
             <span v-if="m.propuesta" class="badge" :class="claseBadge(m.propuesta)">{{ ETIQUETAS[m.propuesta] }}</span>
@@ -143,11 +143,11 @@
 <script setup>
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { crearSocket, EVENTO_RFID } from '../../../composables/sockets'
+import { codigoVisible, crearSocket, EVENTO_RFID } from '../../../composables/sockets'
 import ColegioSelect from '../../../components/ColegioSelect.vue'
 import { useColegioSesion } from '../../../composables/colegio'
 
-definePage({ meta: { title: 'Asistencia RFID', permiso: ['rfid.ver', 'clases.dictar'] } })
+definePage({ meta: { title: 'Asistencia', permiso: ['rfid.ver', 'clases.dictar'] } })
 defineOptions({ name: 'AsistenciaRfidPage' })
 
 const { proxy } = getCurrentInstance()
@@ -180,7 +180,7 @@ const estadoDe = e => (e.entrada && !e.dentro ? 'salio' : e.propuesta)
 const claseBadge = estado => ({ presente: 'ok', atrasado: 'warn', ausente: 'red', salio: 'blue' }[estado] || '')
 const hora = f => (f || '').slice(11, 16)
 const iniciales = n => (n || '').split(/[ ,]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('')
-const detalle = e => (e.entrada ? `Entrada ${hora(e.entrada)}${estadoDe(e) === 'salio' ? ' · ya salió' : ''}` : (e.codigo || 'Sin tarjeta'))
+const detalle = e => (e.entrada ? `Entrada ${hora(e.entrada)}${estadoDe(e) === 'salio' ? ' · ya salió' : ''}` : (codigoVisible(e.codigo) || 'Sin tarjeta'))
 
 const conteo = computed(() => {
   const c = { presente: 0, atrasado: 0, ausente: 0, salieron: 0 }
@@ -235,7 +235,7 @@ function animar (m, e) {
   caminantes.value.push({ key: ++secuencia, iniciales: e ? iniciales(e.nombre) : '?', clase, salida: m.tipo === 'salida' })
   ultima.value = {
     clase,
-    titulo: m.desconocida ? `Tarjeta desconocida ${m.codigo}` : (e?.nombre || m.codigo),
+    titulo: m.desconocida ? `Tarjeta desconocida ${codigoVisible(m.codigo)}` : (e?.nombre || codigoVisible(m.codigo)),
     meta: `${hora(m.marcado_en)} · ${m.tipo}${m.propuesta ? ` · ${ETIQUETAS[m.propuesta]}` : ''} · ${m.lector}`,
   }
 }
@@ -292,7 +292,7 @@ async function simular (codigo = null) {
   try {
     const { data } = await proxy.$axios.post('rfid/marcar', { codigo, curso_id: codigo ? null : cursoId.value })
     if (data.duplicada) proxy.$alert.warning(`Pasada repetida de ${data.nombre}: se ignora (rebote del lector).`)
-    else if (!enVivo.value) proxy.$alert.success(`Marca registrada: ${data.nombre || data.codigo}. Activa el tiempo real para verla llegar.`)
+    else if (!enVivo.value) proxy.$alert.success(`Marca registrada: ${data.nombre || codigoVisible(data.codigo)}. Activa el tiempo real para verla llegar.`)
   } catch (e) {
     error(e, 'No se pudo simular la pasada')
   } finally {
@@ -312,7 +312,7 @@ async function cargarCursos () {
     ultima.value = null
     await cargar()
   } catch (e) {
-    error(e, 'No se pudo cargar la asistencia RFID')
+    error(e, 'No se pudo cargar la asistencia')
   }
 }
 

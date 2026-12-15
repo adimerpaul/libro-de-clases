@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Asistencia;
 
 use App\Http\Controllers\Controller;
+use App\Models\AsistenciaDiaria;
 use App\Models\Curso;
+use App\Models\Matricula;
 use App\Support\AsistenciaMensual;
 use App\Support\ColegioActual;
 use App\Support\Permisos;
@@ -12,12 +14,16 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Asistencia mensual por curso (hoja "Asistencia mensual · control de subvenciones" del
  * libro físico), con exportación a PDF y Excel. Con "asistencia.ver" se ven todos los
- * cursos del colegio; un docente, los de su carga o jefatura.
+ * cursos del colegio; un docente, los de su carga o jefatura. Aquí también se pasa lista
+ * (AsistenciaDiaria): "asistencia.tomar" en cualquier curso; el docente, en los suyos.
  */
 class AsistenciaMensualController extends Controller
 {
@@ -45,7 +51,52 @@ class AsistenciaMensualController extends Controller
 
     public function show(Request $request, int $curso)
     {
-        return AsistenciaMensual::hoja($this->curso($request, $curso), $this->mes($request));
+        return $this->hoja($request, $this->curso($request, $curso), $this->mes($request));
+    }
+
+    /** Pasa lista: guarda el estado de toda la nómina del curso en un día. */
+    public function tomar(Request $request, int $curso)
+    {
+        $curso = $this->cursoParaTomar($request, $curso);
+        $fecha = $this->fecha($request, $curso);
+        $datos = $request->validate([
+            'registros' => ['required', 'array', 'min:1'],
+            'registros.*.estudiante_id' => ['required', 'integer', 'distinct'],
+            'registros.*.estado' => ['required', Rule::in(AsistenciaDiaria::ESTADOS)],
+        ]);
+
+        $nomina = Matricula::where('curso_id', $curso->id)->whereHas('estudiante')->get()
+            ->filter(fn (Matricula $m) => AsistenciaMensual::matriculado($m, $fecha->toDateString()))
+            ->pluck('estudiante_id')->unique();
+        $estados = collect($datos['registros'])->pluck('estado', 'estudiante_id');
+        if ($nomina->diff($estados->keys())->isNotEmpty() || $estados->keys()->diff($nomina)->isNotEmpty()) {
+            throw ValidationException::withMessages(['registros' => 'La nómina del curso cambió o está incompleta: vuelve a cargar la hoja.']);
+        }
+
+        DB::transaction(function () use ($curso, $fecha, $estados, $request) {
+            Curso::whereKey($curso->id)->lockForUpdate()->first(); // dos personas pasando lista a la vez
+            $previos = $this->delDia($curso, $fecha)->get()->keyBy('estudiante_id');
+            foreach ($estados as $estudianteId => $estado) {
+                $fila = $previos[$estudianteId] ?? new AsistenciaDiaria([
+                    'curso_id' => $curso->id, 'estudiante_id' => $estudianteId, 'fecha' => $fecha->toDateString(),
+                ]);
+                if ($fila->estado !== $estado) {
+                    $fila->fill(['estado' => $estado, 'registrado_por_id' => $request->user()->id])->save();
+                }
+            }
+        });
+
+        return $this->hoja($request, $curso, $fecha->month);
+    }
+
+    /** Quita la lista de un día (p. ej. un feriado registrado por error): vuelve a lo que digan los lectores. */
+    public function quitar(Request $request, int $curso)
+    {
+        $curso = $this->cursoParaTomar($request, $curso);
+        $fecha = $this->fecha($request, $curso);
+        DB::transaction(fn () => $this->delDia($curso, $fecha)->get()->each->delete());
+
+        return $this->hoja($request, $curso, $fecha->month);
     }
 
     public function pdf(Request $request, int $curso)
@@ -148,8 +199,8 @@ class AsistenciaMensualController extends Controller
         $x->fila([]);
         $x->fila(["Días lectivos: {$r['lectivos']}   ·   Asistencia del mes: ".($r['porcentaje'] === null ? '—' : "{$r['porcentaje']} %")
             .'   ·   Asistencia media diaria: '.($r['promedio_diario'] ?? '—')]);
-        $x->fila(['Simbología: • presente · T presente con atraso · X ausente · gris = sábado/domingo · en blanco = día sin clases o sin matrícula.']);
-        $x->fila(['Asistencia según las marcas de los lectores RFID (primera entrada de cada día hábil). Es la propuesta del motor; la asistencia oficial la valida el establecimiento.']);
+        $x->fila(['Simbología: ✓ presente · T presente con atraso · X ausente · gris = sábado/domingo · en blanco = día sin clases o sin matrícula.']);
+        $x->fila(['Asistencia tomada por el curso; en los días sin lista, según las marcas de los lectores de acceso (primera entrada del día). La asistencia oficial la valida el establecimiento.']);
 
         foreach ([1 => 4, 2 => 10, 3 => 10, 4 => 24, 5 => 20, 6 => 5, 7 => 12, 8 => 10] as $c => $ancho) {
             $x->ancho($c, $ancho);
@@ -170,6 +221,40 @@ class AsistenciaMensualController extends Controller
     private function curso(Request $request, int $curso): Curso
     {
         return $this->visibles($request)->with(['profesorJefe:id,name', 'colegio'])->findOrFail($curso);
+    }
+
+    private function hoja(Request $request, Curso $curso, int $mes): array
+    {
+        return AsistenciaMensual::hoja($curso, $mes) + ['puede_tomar' => $this->puedeTomar($request, $curso)];
+    }
+
+    private function puedeTomar(Request $request, Curso $curso): bool
+    {
+        return Curso::visiblesPara($request->user(), Permisos::TOMAR_ASISTENCIA)->whereKey($curso->id)->exists();
+    }
+
+    private function cursoParaTomar(Request $request, int $curso): Curso
+    {
+        $curso = $this->curso($request, $curso);
+        abort_unless($this->puedeTomar($request, $curso), 403, 'No puedes tomar la asistencia de este curso.');
+
+        return $curso;
+    }
+
+    /** Día hábil del año del curso, hasta hoy. */
+    private function fecha(Request $request, Curso $curso): Carbon
+    {
+        $fecha = Carbon::parse($request->validate(['fecha' => ['required', 'date_format:Y-m-d']])['fecha'])->startOfDay();
+        if ($fecha->year !== (int) $curso->anio || ! AsistenciaMensual::sePuedeTomar($fecha)) {
+            throw ValidationException::withMessages(['fecha' => 'La asistencia se toma en días hábiles del año del curso, hasta hoy.']);
+        }
+
+        return $fecha;
+    }
+
+    private function delDia(Curso $curso, Carbon $fecha): Builder
+    {
+        return AsistenciaDiaria::where('curso_id', $curso->id)->whereDate('fecha', $fecha);
     }
 
     private function mes(Request $request): int

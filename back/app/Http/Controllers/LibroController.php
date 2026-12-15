@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Curso;
 use App\Models\LibroRespaldo;
+use App\Models\PaseInspectoria;
 use App\Support\ColegioActual;
 use App\Support\LibroCurso;
 use App\Support\Permisos;
@@ -170,6 +171,10 @@ class LibroController extends Controller
 
         $tipo = $datos['tipo'];
         $asistencia = $tipo === 'asistencia' ? Student360::asistencia($matriculas, $curso->anio) : [];
+        $pases = $tipo === 'inspectoria'
+            ? PaseInspectoria::vigentes()->where('curso_id', $curso->id)->whereIn('estudiante_id', $matriculas->pluck('estudiante_id'))
+                ->orderBy('fecha')->orderBy('hora')->get()->groupBy('estudiante_id')
+            : collect();
         $planillas = $tipo === 'notas' ? PlanillaNotas::delCurso($curso->id) : collect();
         $firmas = (new LibroCurso($curso, $request->user()))->firmas([]);
 
@@ -180,6 +185,7 @@ class LibroController extends Controller
             'matriculas' => $matriculas,
             'asistencia' => $asistencia,
             'planillas' => $planillas,
+            'pases' => $pases,
             'director' => $firmas['firmantes'][2]['nombre'] ?? null,
             'establecimiento' => ColegioActual::establecimiento($curso->colegio),
             'fecha' => now(),
@@ -196,6 +202,7 @@ class LibroController extends Controller
         'alumno_regular' => 'Certificado de alumno regular',
         'asistencia' => 'Certificado de asistencia',
         'notas' => 'Certificado de calificaciones',
+        'inspectoria' => 'Certificado de ingresos y salidas',
     ];
 
     private function renderPdf(Request $request, Curso $curso, array $secciones, array $firmas, ?LibroRespaldo $respaldo, ?string $reporte = null): string

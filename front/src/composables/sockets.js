@@ -11,3 +11,6 @@ export const EVENTO_RFID = 'libro-clases-rfid'
 export function crearSocket () {
   return io(URL_SOCKET, { autoConnect: false })
 }
+
+// Código de tarjeta para mostrar en pantalla: sin el prefijo de la tecnología del lector
+export const codigoVisible = codigo => (codigo || '').replace(/^RFID-/i, '')

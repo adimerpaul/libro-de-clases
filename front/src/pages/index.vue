@@ -140,6 +140,7 @@ function initials (name) {
 const ICONOS = {
   docente: 'fas fa-chalkboard-user', utp: 'fas fa-chart-line', diferencial: 'fas fa-puzzle-piece', inspectoria: 'fas fa-shield-halved',
   convivencia: 'fas fa-handshake', sostenedor: 'fas fa-building-columns', apoderado: 'fas fa-house-chimney-user',
+  estudiante: 'fas fa-user-graduate',
 }
 const roles = computed(() => proxy.$auth.user.roles || [])
 const opcionesPerfil = computed(() => [

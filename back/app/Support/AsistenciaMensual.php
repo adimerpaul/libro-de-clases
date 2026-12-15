@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AsistenciaDiaria;
 use App\Models\Curso;
 use App\Models\Matricula;
 use Illuminate\Support\Carbon;
@@ -10,9 +11,10 @@ use Illuminate\Support\Carbon;
  * Hoja "Asistencia mensual (control de subvenciones)" del libro físico: nómina del curso
  * con un casillero por día del mes, totales por estudiante y por día (asistentes,
  * inasistentes y matrícula del día). Se calcula en código determinístico a partir de las
- * marcas RFID (Student360::diario): es la propuesta del motor, no la asistencia oficial.
+ * asistencia tomada por una persona (AsistenciaDiaria) y, donde no hay, de las marcas RFID
+ * (Student360::diario), que son solo la propuesta del motor.
  *
- * Día lectivo = día hábil del mes en que al menos un estudiante del curso marcó entrada.
+ * Día lectivo = día hábil del mes en que se pasó lista o al menos un estudiante marcó entrada.
  * Celda: P = presente, T = presente con atraso, A = ausente, null = no lectivo o sin matrícula ese día.
  */
 class AsistenciaMensual
@@ -31,6 +33,8 @@ class AsistenciaMensual
 
         $diario = array_filter(Student360::diario($curso->id, $anio), fn ($k) => str_starts_with($k, $prefijo), ARRAY_FILTER_USE_KEY);
 
+        $tomada = self::tomada($curso, $inicio, $fin);
+
         $dias = [];
         for ($d = $inicio->copy(); $d->lte($fin); $d->addDay()) {
             $dias[] = [
@@ -39,6 +43,9 @@ class AsistenciaMensual
                 'letra' => self::LETRAS[$d->dayOfWeek],
                 'finde' => $d->isWeekend(),
                 'lectivo' => isset($diario[$d->toDateString()]),
+                'editable' => self::sePuedeTomar($d),
+                // Quién pasó lista ese día (null = solo marcas de los lectores)
+                'tomada_por' => $tomada[$d->toDateString()] ?? null,
             ];
         }
 
@@ -124,8 +131,26 @@ class AsistenciaMensual
         ];
     }
 
+    /** Se pasa lista en días hábiles, hasta hoy. */
+    public static function sePuedeTomar(Carbon $dia): bool
+    {
+        return ! $dia->isWeekend() && $dia->lte(today());
+    }
+
+    /** Última persona que registró la asistencia de cada día: [Y-m-d => nombre]. */
+    private static function tomada(Curso $curso, Carbon $inicio, Carbon $fin): array
+    {
+        return AsistenciaDiaria::where('curso_id', $curso->id)
+            ->whereDate('fecha', '>=', $inicio)->whereDate('fecha', '<=', $fin)
+            ->with('registradoPor:id,name')
+            ->orderBy('updated_at')->orderBy('id')
+            ->get()
+            ->mapWithKeys(fn (AsistenciaDiaria $a) => [$a->fecha->toDateString() => $a->registradoPor?->name ?? 'Usuario eliminado'])
+            ->all();
+    }
+
     /** El estudiante pertenecía al curso ese día (ingresó y aún no se retiraba). */
-    private static function matriculado(Matricula $m, string $fecha): bool
+    public static function matriculado(Matricula $m, string $fecha): bool
     {
         return (! $m->fecha_matricula || $m->fecha_matricula->toDateString() <= $fecha)
             && (! $m->fecha_retiro || $fecha < $m->fecha_retiro->toDateString());
@@ -142,11 +167,11 @@ class AsistenciaMensual
         return number_format((int) $cuerpo, 0, ',', '.').($dv !== '' ? "-{$dv}" : '');
     }
 
-    /** Símbolo del libro para cada celda: punto = presente, T = atraso, X = ausente. */
+    /** Símbolo de texto (Excel) de cada celda: check = presente, T = atraso, X = ausente. */
     public static function simbolo(?string $valor): string
     {
         return match ($valor) {
-            'P' => '•',
+            'P' => '✓',
             'T' => 'T',
             'A' => 'X',
             default => '',

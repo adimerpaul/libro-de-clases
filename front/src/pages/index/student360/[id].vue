@@ -44,9 +44,9 @@
           <div class="card">
             <div class="cardHead">
               <h3><q-icon name="fas fa-calendar-check" class="hIcon" /> Asistencia mes a mes</h3>
-              <span class="subtle">según RFID · propuesta</span>
+              <span class="subtle">según marcas de acceso · propuesta</span>
             </div>
-            <div v-if="!d.mensual.length" class="vacio">Sin marcas RFID registradas este año.</div>
+            <div v-if="!d.mensual.length" class="vacio">Sin marcas registradas este año.</div>
             <template v-else>
               <div class="chart" role="img" :aria-label="d.mensual.map(x => `${MESES[x.mes]}: ${pct(x.porcentaje)}`).join(', ')">
                 <div class="ejes">

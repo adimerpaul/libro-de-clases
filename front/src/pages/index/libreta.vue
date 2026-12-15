@@ -172,7 +172,7 @@
                 <q-btn no-caps dense outline size="sm" icon="fas fa-notes-medical" label="Justificar inasistencia" class="q-px-sm" @click="nuevaEntrada('justificacion')" />
                 <q-btn no-caps dense outline size="sm" icon="fas fa-door-open" label="Avisar retiro anticipado" class="q-px-sm" @click="nuevaEntrada('retiro')" />
               </div>
-              <small class="subtle">La asistencia es la propuesta de los lectores RFID; la oficial la registra el establecimiento.</small>
+              <small class="subtle">La asistencia es la propuesta de los lectores de acceso; la oficial la registra el establecimiento.</small>
             </div>
 
             <div class="commBox">

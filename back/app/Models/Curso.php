@@ -31,6 +31,9 @@ class Curso extends Model implements Auditable
             DiagnosticoSocioemocional::where('curso_id', $curso->id)->get()->each->delete();
             PieLibroHoja::where('curso_id', $curso->id)->get()->each->delete();
             Anotacion::where('curso_id', $curso->id)->get()->each->delete();
+            AsistenciaDiaria::where('curso_id', $curso->id)->get()->each->delete();
+            PaseInspectoria::where('curso_id', $curso->id)->get()->each->delete();
+            $curso->aulaSesiones()->get()->each->delete();
         });
     }
 
@@ -59,6 +62,12 @@ class Curso extends Model implements Auditable
     public function matriculas(): HasMany
     {
         return $this->hasMany(Matricula::class);
+    }
+
+    /** Sesiones del aula virtual. */
+    public function aulaSesiones(): HasMany
+    {
+        return $this->hasMany(AulaSesion::class);
     }
 
     /**

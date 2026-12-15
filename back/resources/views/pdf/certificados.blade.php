@@ -98,6 +98,16 @@
                 @endif
                 <br><br>
                 Se extiende el presente certificado a solicitud del(la) interesado(a), para los fines que estime conveniente.
+            @elseif ($tipo === 'inspectoria')
+                @php
+                    $propios = $pases->get($m->estudiante_id, collect());
+                    $nIngresos = $propios->where('tipo', 'ingreso')->count();
+                    $nSalidas = $propios->where('tipo', 'salida')->count();
+                @endphp
+                El(la) Director(a) de <b>{{ $establecimiento['nombre'] }}</b>, RBD {{ $establecimiento['rbd'] }}, certifica que
+                <b>{{ $nombre }}</b>, RUN <b>{{ $run($e?->run) }}</b>, {{ $activa ? 'alumno(a) regular' : 'quien fue alumno(a)' }} de
+                <b>{{ $curso->nombre }}</b> en el año escolar <b>{{ $curso->anio }}</b>, registra en Inspectoría al {{ $fechaLarga($fecha) }}
+                <b>{{ $nIngresos }}</b> ingreso(s) fuera de horario y <b>{{ $nSalidas }}</b> salida(s) durante la jornada, debidamente autorizados.
             @else
                 El(la) Director(a) de <b>{{ $establecimiento['nombre'] }}</b>, RBD {{ $establecimiento['rbd'] }}, certifica que
                 <b>{{ $nombre }}</b>, RUN <b>{{ $run($e?->run) }}</b>, {{ $activa ? 'alumno(a) regular' : 'quien fue alumno(a)' }} de
@@ -131,6 +141,24 @@
                 </tbody>
             </table>
             <p class="nota">Promedio anual de cada asignatura = promedio de sus períodos; promedio general = promedio de los promedios anuales. Calificaciones parciales a la fecha de emisión: no constituyen el certificado anual de estudios.</p>
+        @elseif ($tipo === 'inspectoria')
+            @if ($propios->isNotEmpty())
+                <table class="tabla">
+                    <thead><tr><th>Fecha</th><th>Hora</th><th>Tipo</th><th style="text-align: left">Motivo</th><th>Regreso</th></tr></thead>
+                    <tbody>
+                    @foreach ($propios as $p)
+                        <tr>
+                            <td class="c">{{ $p->fecha->format('d-m-Y') }}</td>
+                            <td class="c">{{ $p->hora }}</td>
+                            <td class="c">{{ \App\Support\Inspectoria::TIPOS[$p->tipo] }}</td>
+                            <td>{{ \App\Support\Inspectoria::motivo($p->tipo, $p->motivo) }}{{ $p->justificado ? ' (justificado)' : '' }}</td>
+                            <td class="c">{{ $p->hora_regreso ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            @endif
+            <p class="nota">Según las autorizaciones vigentes del registro de Inspectoría a la fecha de emisión; no incluye las anuladas.</p>
         @elseif ($tipo === 'asistencia')
             <p class="nota">Asistencia según el registro del establecimiento (días hábiles con registro en el curso) a la fecha de emisión.</p>
         @endif

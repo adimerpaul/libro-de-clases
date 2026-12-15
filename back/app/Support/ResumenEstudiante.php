@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\AsistenciaDiaria;
 use App\Models\MarcaRfid;
 use App\Models\Matricula;
 
@@ -57,7 +58,8 @@ class ResumenEstudiante
 
     /**
      * Asistencia del mes según las marcas RFID (propuesta del motor, no la asistencia oficial):
-     * días hábiles hasta hoy con entrada, atrasos y la última marca.
+     * días hábiles hasta hoy con entrada, atrasos y la última marca. La lista tomada por una
+     * persona (AsistenciaDiaria) prevalece sobre la marca de ese día.
      */
     public static function asistencia(int $estudianteId): array
     {
@@ -68,21 +70,33 @@ class ResumenEstudiante
         $entradas = $marcas->where('tipo', 'entrada')->groupBy(fn ($m) => $m->marcado_en->toDateString())->map->first();
         // Días con clases = días en que los lectores registraron a alguien (excluye feriados y vacaciones)
         $habiles = MarcaRfid::whereBetween('marcado_en', [$desde, now()])->whereNotNull('estudiante_id')
-            ->selectRaw('DATE(marcado_en) as dia')->distinct()->get()->count();
-        $atrasos = $entradas->filter(fn ($m) => AsistenciaRfid::propuesta($m->marcado_en) === 'atrasado');
+            ->selectRaw('DATE(marcado_en) as dia')->distinct()->toBase()->pluck('dia');
+        $tomada = AsistenciaDiaria::where('estudiante_id', $estudianteId)
+            ->whereDate('fecha', '>=', $desde)->whereDate('fecha', '<=', today())->get()
+            ->mapWithKeys(fn (AsistenciaDiaria $a) => [$a->fecha->toDateString() => $a->estado])->toBase();
+        $habiles = $habiles->merge($tomada->keys())->unique()->count();
+        $estados = $entradas->toBase()
+            ->map(fn ($m) => AsistenciaRfid::propuesta($m->marcado_en) === 'atrasado' ? AsistenciaDiaria::ATRASO : AsistenciaDiaria::PRESENTE)
+            ->merge($tomada);
+        $asistidos = $estados->reject(fn ($e) => $e === AsistenciaDiaria::AUSENTE)->count();
         $hoy = $marcas->filter(fn ($m) => $m->marcado_en->isToday());
         $entradaHoy = $hoy->firstWhere('tipo', 'entrada');
 
         return [
             'desde' => $desde->toDateString(),
             'dias_habiles' => $habiles,
-            'dias_con_entrada' => $entradas->count(),
-            'porcentaje' => $habiles ? (int) round(100 * min($entradas->count(), $habiles) / $habiles) : null,
-            'atrasos' => $atrasos->count(),
+            'dias_con_entrada' => $asistidos,
+            'porcentaje' => $habiles ? (int) round(100 * min($asistidos, $habiles) / $habiles) : null,
+            'atrasos' => $estados->filter(fn ($e) => $e === AsistenciaDiaria::ATRASO)->count(),
             'limite' => AsistenciaRfid::limite(today())->format('H:i'),
             'hoy' => [
                 'entrada' => $entradaHoy?->marcado_en->format('H:i'),
-                'propuesta' => $entradaHoy ? AsistenciaRfid::propuesta($entradaHoy->marcado_en) : null,
+                'propuesta' => match ($tomada[today()->toDateString()] ?? null) {
+                    AsistenciaDiaria::PRESENTE => 'presente',
+                    AsistenciaDiaria::ATRASO => 'atrasado',
+                    AsistenciaDiaria::AUSENTE => 'ausente',
+                    default => $entradaHoy ? AsistenciaRfid::propuesta($entradaHoy->marcado_en) : null,
+                },
                 'dentro' => $hoy->last()?->tipo === 'entrada',
             ],
             'ultimas' => $marcas->reverse()->take(8)->map(fn (MarcaRfid $m) => [

@@ -2,16 +2,18 @@
 
 namespace App\Support;
 
+use App\Models\AsistenciaDiaria;
 use App\Models\MarcaRfid;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
  * Indicadores de Student 360, calculados en código determinístico a partir de
- * las marcas RFID (propuesta, no asistencia oficial: esa la valida una persona).
+ * las marcas RFID (propuesta) y de la asistencia tomada por una persona en /asistencia
+ * (AsistenciaDiaria), que prevalece sobre la marca de ese estudiante y día.
  *
  * Día lectivo de un curso = día hábil en que al menos un estudiante del curso
- * marcó entrada. Asistencia = días con entrada / días lectivos de su curso.
+ * marcó entrada o en que se pasó lista. Asistencia = días con entrada / días lectivos de su curso.
  * Atraso = la primera entrada del día pasó el límite de AsistenciaRfid.
  */
 class Student360
@@ -26,24 +28,51 @@ class Student360
     public const ATRASOS_ALERTA = 10;
 
     /**
-     * Primera entrada de cada estudiante por día, en los cursos dados.
+     * Estado de cada estudiante por día, en los cursos dados: lo registrado por una persona o,
+     * si no hay, la primera marca del lector. Solo hay filas 'A' (ausente) donde se pasó lista.
      *
-     * @return Collection<int, object{estudiante_id:int, curso_id:int, dia:string, primera:string}>
+     * @return Collection<int, object{estudiante_id:int, curso_id:int, dia:string, estado:string}>
      */
-    private static function entradas(array $cursoIds, int $anio, ?int $estudianteId = null): Collection
+    private static function registros(array $cursoIds, int $anio): Collection
     {
-        return MarcaRfid::query()
+        $marcas = MarcaRfid::query()
             ->selectRaw('estudiante_id, curso_id, DATE(marcado_en) as dia, MIN(marcado_en) as primera')
             ->where('tipo', 'entrada')
             ->whereNotNull('estudiante_id')
             ->whereIn('curso_id', $cursoIds)
-            ->when($estudianteId, fn ($q, $id) => $q->where('estudiante_id', $id))
             ->whereBetween('marcado_en', ["{$anio}-01-01 00:00:00", "{$anio}-12-31 23:59:59"])
             ->groupBy('estudiante_id', 'curso_id', 'dia')
             ->toBase()
             ->get()
             ->filter(fn ($f) => ! Carbon::parse($f->dia)->isWeekend())
-            ->values();
+            ->map(fn ($f) => (object) [
+                'estudiante_id' => (int) $f->estudiante_id,
+                'curso_id' => (int) $f->curso_id,
+                'dia' => $f->dia,
+                'estado' => self::esAtraso($f->primera) ? AsistenciaDiaria::ATRASO : AsistenciaDiaria::PRESENTE,
+            ]);
+
+        $tomada = AsistenciaDiaria::query()
+            ->whereIn('curso_id', $cursoIds)
+            ->whereYear('fecha', $anio)
+            ->toBase()
+            ->get(['estudiante_id', 'curso_id', 'fecha', 'estado'])
+            ->map(fn ($f) => (object) [
+                'estudiante_id' => (int) $f->estudiante_id,
+                'curso_id' => (int) $f->curso_id,
+                'dia' => substr($f->fecha, 0, 10),
+                'estado' => $f->estado,
+            ]);
+
+        $clave = fn ($f) => "{$f->curso_id}-{$f->estudiante_id}-{$f->dia}";
+
+        return $marcas->keyBy($clave)->merge($tomada->keyBy($clave))->values();
+    }
+
+    /** Solo los días en que se asistió (presente o con atraso). */
+    private static function asistidos(Collection $registros): Collection
+    {
+        return $registros->where('estado', '!=', AsistenciaDiaria::AUSENTE)->values();
     }
 
     /**
@@ -53,8 +82,11 @@ class Student360
     public static function diario(int $cursoId, int $anio): array
     {
         $res = [];
-        foreach (self::entradas([$cursoId], $anio) as $f) {
-            $res[$f->dia][$f->estudiante_id] = self::esAtraso($f->primera) ? 'atraso' : true;
+        foreach (self::registros([$cursoId], $anio) as $f) {
+            $res[$f->dia] ??= []; // lectivo aunque hayan faltado todos
+            if ($f->estado !== AsistenciaDiaria::AUSENTE) {
+                $res[$f->dia][$f->estudiante_id] = $f->estado === AsistenciaDiaria::ATRASO ? 'atraso' : true;
+            }
         }
         ksort($res);
 
@@ -64,7 +96,7 @@ class Student360
     /** Días lectivos (fechas) de cada curso: [curso_id => [Y-m-d, …]]. */
     public static function diasLectivos(array $cursoIds, int $anio): array
     {
-        return self::entradas($cursoIds, $anio)
+        return self::registros($cursoIds, $anio)
             ->groupBy('curso_id')
             ->map(fn ($filas) => $filas->pluck('dia')->unique()->sort()->values()->all())
             ->all();
@@ -78,9 +110,9 @@ class Student360
     public static function asistencia(Collection $matriculas, int $anio): array
     {
         $cursoIds = $matriculas->pluck('curso_id')->unique()->values()->all();
-        $entradas = self::entradas($cursoIds, $anio);
-        $lectivos = $entradas->groupBy('curso_id')->map(fn ($f) => $f->pluck('dia')->unique()->count());
-        $porEstudiante = $entradas->groupBy(fn ($f) => "{$f->estudiante_id}-{$f->curso_id}");
+        $registros = self::registros($cursoIds, $anio);
+        $lectivos = $registros->groupBy('curso_id')->map(fn ($f) => $f->pluck('dia')->unique()->count());
+        $porEstudiante = self::asistidos($registros)->groupBy(fn ($f) => "{$f->estudiante_id}-{$f->curso_id}");
 
         $res = [];
         foreach ($matriculas as $m) {
@@ -90,7 +122,7 @@ class Student360
                 'porcentaje' => $total ? round($propias->count() * 100 / $total, 1) : null,
                 'dias' => $propias->count(),
                 'lectivos' => $total,
-                'atrasos' => $propias->filter(fn ($f) => self::esAtraso($f->primera))->count(),
+                'atrasos' => $propias->where('estado', AsistenciaDiaria::ATRASO)->count(),
             ];
         }
 
@@ -100,8 +132,8 @@ class Student360
     /** Asistencia mes a mes de un estudiante en su curso: [['mes' => 3, 'porcentaje' => 95.0, …], …]. */
     public static function mensual(int $estudianteId, int $cursoId, int $anio): array
     {
-        $curso = self::entradas([$cursoId], $anio);
-        $propias = $curso->where('estudiante_id', $estudianteId);
+        $curso = self::registros([$cursoId], $anio);
+        $propias = self::asistidos($curso)->where('estudiante_id', $estudianteId);
 
         return $curso->groupBy(fn ($f) => (int) substr($f->dia, 5, 2))
             ->sortKeys()
@@ -113,7 +145,7 @@ class Student360
                     'mes' => $mes,
                     'lectivos' => $lectivos,
                     'dias' => $mias->count(),
-                    'atrasos' => $mias->filter(fn ($f) => self::esAtraso($f->primera))->count(),
+                    'atrasos' => $mias->where('estado', AsistenciaDiaria::ATRASO)->count(),
                     'porcentaje' => $lectivos ? round($mias->count() * 100 / $lectivos, 1) : null,
                 ];
             })
@@ -121,11 +153,11 @@ class Student360
             ->all();
     }
 
-    /** Días lectivos del curso en que el estudiante no marcó entrada (los más recientes primero). */
+    /** Días lectivos del curso en que el estudiante no asistió (los más recientes primero). */
     public static function ausencias(int $estudianteId, int $cursoId, int $anio, int $limite = 8): array
     {
-        $curso = self::entradas([$cursoId], $anio);
-        $presentes = $curso->where('estudiante_id', $estudianteId)->pluck('dia')->all();
+        $curso = self::registros([$cursoId], $anio);
+        $presentes = self::asistidos($curso)->where('estudiante_id', $estudianteId)->pluck('dia')->all();
 
         return $curso->pluck('dia')->unique()->diff($presentes)->sortDesc()->take($limite)->values()->all();
     }

@@ -24,6 +24,9 @@ class Permisos
     /** Asistencia mensual (hoja del libro, PDF y Excel) de todos los cursos; sin él, el docente ve solo los de su carga o jefatura. */
     public const VER_ASISTENCIA = 'asistencia.ver';
 
+    /** Pasar lista en cualquier curso (UTP, Inspectoría); sin él, el docente la toma solo en los de su carga o jefatura. */
+    public const TOMAR_ASISTENCIA = 'asistencia.tomar';
+
     /** Student 360 de todos los cursos; sin él, el docente ve solo los de su carga o jefatura. */
     public const VER_STUDENT360 = 'student360.ver';
 
@@ -35,6 +38,9 @@ class Permisos
 
     /** Abre y escribe en la libreta de cualquier estudiante; sin él, el docente solo la de sus cursos. */
     public const VER_LIBRETAS = 'libreta.ver';
+
+    /** Aula virtual (rol Estudiante): ve las sesiones publicadas de su curso y entrega sus actividades. */
+    public const ENTREGAR_AULA = 'aula.entregar';
 
     public const VER = 'ver';
 
@@ -72,6 +78,8 @@ class Permisos
         'emocional' => ['Educación emocional', 'sesiones, seguimiento de bienestar, protocolo DEC y diagnóstico socioemocional'],
         'notas' => ['Notas del libro', 'notas de todas las asignaturas (el docente digita las de su carga)'],
         'anotaciones' => ['Anotaciones', 'anotaciones positivas y negativas del libro (el docente anota en sus cursos)'],
+        'aula' => ['Aula virtual', 'sesiones del aula virtual de todos los cursos (ver: solo publicadas; editar: también publicar y revisar entregas)'],
+        'inspectoria' => ['Inspectoría digital', 'ingresos y salidas autorizados (crear: autorizar; eliminar: anular)'],
         'multigrado' => ['Aula multigrado', 'planificaciones multigrado (ver: todas y cobertura; editar: revisión UTP)'],
     ];
 
@@ -108,13 +116,16 @@ class Permisos
             'modulo' => null,
             'permisos' => [['name' => self::VER_LIBROS, 'label' => 'Ver los libros de todos los cursos', 'accion' => null]],
         ], [
-            'grupo' => 'Asistencia RFID',
+            'grupo' => 'Asistencia en tiempo real',
             'modulo' => null,
-            'permisos' => [['name' => self::VER_RFID, 'label' => 'Ver las marcas RFID en tiempo real', 'accion' => null]],
+            'permisos' => [['name' => self::VER_RFID, 'label' => 'Ver las marcas de asistencia en tiempo real', 'accion' => null]],
         ], [
             'grupo' => 'Asistencia mensual',
             'modulo' => null,
-            'permisos' => [['name' => self::VER_ASISTENCIA, 'label' => 'Ver y exportar (PDF/Excel) la asistencia mensual de todos los cursos', 'accion' => null]],
+            'permisos' => [
+                ['name' => self::VER_ASISTENCIA, 'label' => 'Ver y exportar (PDF/Excel) la asistencia mensual de todos los cursos', 'accion' => null],
+                ['name' => self::TOMAR_ASISTENCIA, 'label' => 'Tomar y corregir la asistencia diaria de todos los cursos', 'accion' => null],
+            ],
         ], [
             'grupo' => 'Student 360',
             'modulo' => null,
@@ -131,6 +142,10 @@ class Permisos
             'grupo' => 'Protocolo DEC',
             'modulo' => null,
             'permisos' => [['name' => self::REPORTAR_EMOCIONAL, 'label' => 'Activar el protocolo de desregulación (DEC) para estudiantes de sus cursos', 'accion' => null]],
+        ], [
+            'grupo' => 'Aula virtual del estudiante',
+            'modulo' => null,
+            'permisos' => [['name' => self::ENTREGAR_AULA, 'label' => 'Ver el aula de su curso y entregar actividades (cuenta de estudiante)', 'accion' => null]],
         ]];
 
         foreach (self::MODULOS + self::MODULOS_MENU as $modulo => [$titulo, $complemento]) {
@@ -150,7 +165,7 @@ class Permisos
 
     public static function todos(): array
     {
-        return array_merge([self::DICTAR_CLASES, self::VER_LIBROS, self::VER_RFID, self::VER_ASISTENCIA, self::VER_STUDENT360, self::VER_FAMILIA, self::VER_LIBRETAS, self::REPORTAR_EMOCIONAL], ...array_map(fn ($m) => self::crud($m), array_keys(self::MODULOS + self::MODULOS_MENU)));
+        return array_merge([self::DICTAR_CLASES, self::VER_LIBROS, self::VER_RFID, self::VER_ASISTENCIA, self::TOMAR_ASISTENCIA, self::VER_STUDENT360, self::VER_FAMILIA, self::VER_LIBRETAS, self::REPORTAR_EMOCIONAL, self::ENTREGAR_AULA], ...array_map(fn ($m) => self::crud($m), array_keys(self::MODULOS + self::MODULOS_MENU)));
     }
 
     /** Crea en BD los permisos del catálogo que falten. */

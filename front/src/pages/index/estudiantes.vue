@@ -67,6 +67,7 @@
             <MenuAcciones :acciones="[
               { label: 'Editar ficha', icon: 'fas fa-pen', permiso: 'estudiantes.editar', click: () => editar(p.row) },
               { label: 'Apoderados (portal familia)', icon: 'fas fa-user-shield', permiso: 'estudiantes.editar', click: () => apoderados.abrir(p.row) },
+              { label: 'Cuenta del estudiante (aula virtual)', icon: 'fas fa-laptop-file', permiso: 'estudiantes.editar', click: () => cuentaAula.abrir(p.row) },
               { label: `Matricular en ${anio}`, icon: 'fas fa-user-plus', permiso: 'matriculas.crear', si: !activa(p.row), click: () => abrirMatricular(p.row) },
               { label: 'Ver nómina del curso', icon: 'fas fa-people-roof', permiso: 'matriculas.ver', si: !!p.row.matricula, to: { path: '/matriculas', query: { curso: p.row.matricula?.curso?.id, anio } } },
               { label: 'Eliminar', icon: 'far fa-trash-can', peligro: true, permiso: 'estudiantes.eliminar', click: () => eliminar(p.row, `¿Eliminar a ${p.row.nombres} ${p.row.apellido_paterno}? También se eliminan sus matrículas.`) },
@@ -78,6 +79,7 @@
             <b>{{ p.row.nombre_completo }}</b>
             <span v-if="p.row.pie" class="badge violeta q-ml-xs">PIE</span>
             <div class="subtle">{{ formatoRun(p.row.run) }}</div>
+            <div v-if="p.row.cuenta_aula" class="subtle"><q-icon name="fas fa-laptop-file" size="11px" /> {{ p.row.cuenta_aula.email }}<q-tooltip>Cuenta del estudiante para el aula virtual</q-tooltip></div>
           </q-td>
         </template>
         <template #body-cell-curso="p">
@@ -155,6 +157,7 @@
     </q-dialog>
 
     <ApoderadosEstudiante ref="apoderados" @cambio="cargar" />
+    <CuentaEstudiante ref="cuentaAula" @cambio="cargar" />
 
     <!-- Matricular a un estudiante existente -->
     <q-dialog v-model="matDialog">
@@ -183,6 +186,7 @@ import { formatoRun } from '../../composables/formato'
 import MenuAcciones from '../../components/MenuAcciones.vue'
 import ColegioSelect from '../../components/ColegioSelect.vue'
 import ApoderadosEstudiante from '../../components/ApoderadosEstudiante.vue'
+import CuentaEstudiante from '../../components/CuentaEstudiante.vue'
 
 definePage({ meta: { title: 'Estudiantes', permiso: 'estudiantes.ver' } })
 
@@ -195,6 +199,7 @@ const anio = ref(Number(route.query.anio) || actual)
 const filtroCurso = ref(route.query.curso ? Number(route.query.curso) : null)
 const sinMatricula = ref(false)
 const apoderados = ref(null)
+const cuentaAula = ref(null)
 const filtro = ref('')
 // Filtro por cuenta de apoderado vinculada
 const cuenta = ref(route.query.cuenta || null)

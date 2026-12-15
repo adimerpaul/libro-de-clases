@@ -9,6 +9,7 @@ use App\Models\DiagnosticoSocioemocional;
 use App\Models\LibretaEntrada;
 use App\Models\Matricula;
 use App\Models\NivelMultigrado;
+use App\Models\PaseInspectoria;
 use App\Models\PieCaso;
 use App\Models\Planificacion;
 use App\Models\SesionSocioemocional;
@@ -56,6 +57,7 @@ class LibroCurso
             $this->sesionesSocioemocionales(),
             $this->bienestar(),
             $this->anotaciones(),
+            $this->inspectoria(),
             $this->entrevistas(),
         ]));
     }
@@ -92,7 +94,7 @@ class LibroCurso
      * el total mensual de cada estudiante y los totales diarios (asistentes, inasistentes, matrícula).
      *
      * Marca por día: p = presente, a = presente con atraso, x = ausente, '' = no lectivo o sin matrícula ese día.
-     * Día lectivo = día hábil con marcas RFID en el curso (Student360); es propuesta, no asistencia oficial.
+     * Día lectivo = día hábil con lista tomada o marcas RFID en el curso (Student360).
      */
     private function asistenciaMensual(): array
     {
@@ -168,7 +170,7 @@ class LibroCurso
                 ['Asistencias / inasistencias', $hojas->sum('totales.suma_asist').' / '.$hojas->sum('totales.suma_inasist')],
                 ['Asistencia media del curso', $conDias ? $this->pct($hojas->sum('totales.suma_asist') * 100 / $conDias) : '—'],
             ],
-            'nota' => '• presente · • ámbar: presente con atraso · X ausente. Días lectivos = días hábiles con marcas de los lectores RFID en el curso (primera entrada del día); es la propuesta del motor y la asistencia oficial la valida el establecimiento.',
+            'nota' => '• presente · • ámbar: presente con atraso · X ausente. Asistencia tomada por el curso; en los días sin lista, según las marcas de los lectores de acceso (primera entrada del día). La asistencia oficial la valida el establecimiento.',
             'modo' => 'asistencia',
             'nomina' => $this->nomina->map(function (Matricula $m) {
                 $e = $m->estudiante;
@@ -233,7 +235,7 @@ class LibroCurso
                 ['Estudiantes bajo 85 %', $conDato->where('porcentaje', '<', Student360::ASISTENCIA_PROMOCION)->count()],
                 ['Atrasos del año', $activos->sum('atrasos')],
             ],
-            'nota' => 'Asistencia según las marcas de los lectores RFID (primera entrada de cada día hábil). Es la propuesta del motor; la asistencia oficial la valida el establecimiento.',
+            'nota' => 'Asistencia tomada por el curso; en los días sin lista, según las marcas de los lectores de acceso (primera entrada del día). La asistencia oficial la valida el establecimiento.',
             'modo' => 'pares',
             'tablas' => [
                 ['titulo' => 'Asistencia anual', 'columnas' => [['N°', 'c'], ['Estudiante', 'l'], ['Días', 'c'], ['%', 'c'], ['Atrasos', 'c'], ['Situación', 'l']], 'filas' => $izq->all()],
@@ -599,6 +601,50 @@ class LibroCurso
                     $a->asignatura?->nombre ?? '—',
                     Str::limit(trim(preg_replace('/\s+/', ' ', $a->descripcion)), 260),
                     $a->autor?->name ?? '—',
+                ])->all(),
+            ]],
+        ];
+    }
+
+    /** Registro diario de Inspectoría: ingresos y salidas autorizados (los anulados quedan a la vista, no suman). */
+    private function inspectoria(): array
+    {
+        $pases = PaseInspectoria::where('curso_id', $this->curso->id)
+            ->with('autorizadoPor:id,name')->orderBy('fecha')->orderBy('hora')->orderBy('id')->get();
+        $vigentes = $pases->whereNull('anulado_en');
+        $ingresos = $vigentes->where('tipo', Inspectoria::INGRESO);
+        $salidas = $vigentes->where('tipo', Inspectoria::SALIDA);
+        $lista = $this->nomina->keyBy('estudiante_id');
+
+        return [
+            'clave' => 'inspectoria',
+            'titulo' => 'Inspectoría · ingresos y salidas autorizados',
+            'pestana' => 'INSPECT.',
+            'resumen' => [
+                ['Ingresos autorizados', $ingresos->count()],
+                ['Ingresos justificados', $ingresos->where('justificado', true)->count()],
+                ['Salidas autorizadas', $salidas->count()],
+                ['Salidas con regreso', $salidas->whereNotNull('hora_regreso')->count()],
+            ],
+            'nota' => 'Ingresos fuera de horario y salidas durante la jornada autorizados por Inspectoría. No modifica la asistencia.',
+            'filas_hoja' => [7, 11],
+            'modo' => 'continuo',
+            'tablas' => [[
+                'titulo' => 'Registro diario',
+                'columnas' => [['Fecha', 'c'], ['Hora', 'c'], ['N°', 'c'], ['Estudiante', 'l'], ['Tipo', 'c'], ['Motivo', 'l'], ['Retira / regreso', 'l'], ['Autoriza', 'l']],
+                'filas' => $pases->map(fn (PaseInspectoria $p) => [
+                    $p->fecha->format('d-m'), $p->hora, $lista[$p->estudiante_id]->numero_lista ?? '—',
+                    $lista->has($p->estudiante_id) ? $this->nombre($lista[$p->estudiante_id]) : '—',
+                    $p->anulado_en
+                        ? ['t' => Inspectoria::TIPOS[$p->tipo].' · anulada', 'c' => 'gris']
+                        : ['t' => Inspectoria::TIPOS[$p->tipo].($p->justificado ? ' · justificado' : ''), 'c' => $p->tipo === Inspectoria::SALIDA ? 'ambar' : 'verde'],
+                    Str::limit(Inspectoria::motivo($p->tipo, $p->motivo).($p->observacion ? ': '.trim(preg_replace('/\s+/', ' ', $p->observacion)) : ''), 160),
+                    $p->tipo === Inspectoria::INGRESO ? '—' : implode(' · ', array_filter([
+                        $p->retira_nombre,
+                        $p->retira_relacion === Inspectoria::SOLO ? 'Se retira solo(a)' : (Inspectoria::RELACIONES[$p->retira_relacion] ?? null),
+                        $p->hora_regreso ? "Regresa {$p->hora_regreso}" : null,
+                    ])),
+                    $p->autorizadoPor?->name ?? '—',
                 ])->all(),
             ]],
         ];

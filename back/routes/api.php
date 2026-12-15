@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AsignaturaController;
 use App\Http\Controllers\Admin\CatalogoController;
 use App\Http\Controllers\Admin\ColegioController;
 use App\Http\Controllers\Admin\CopiarCursosController;
+use App\Http\Controllers\Admin\CuentaEstudianteController;
 use App\Http\Controllers\Admin\CursoController;
 use App\Http\Controllers\Admin\EstudianteController;
 use App\Http\Controllers\Admin\MatriculaController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Admin\UsuarioController;
 use App\Http\Controllers\AnotacionController;
 use App\Http\Controllers\Asistencia\AsistenciaMensualController;
 use App\Http\Controllers\Asistencia\RfidController;
+use App\Http\Controllers\AulaVirtualController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Biblioteca\BibliotecaController;
 use App\Http\Controllers\Curriculo\CatalogoController as OaCatalogoController;
@@ -29,6 +31,7 @@ use App\Http\Controllers\Emocional\EstudianteController as EeEstudianteControlle
 use App\Http\Controllers\Emocional\ResumenController as EeResumenController;
 use App\Http\Controllers\Emocional\SesionController as EeSesionController;
 use App\Http\Controllers\FamiliaController;
+use App\Http\Controllers\InspectoriaController;
 use App\Http\Controllers\LibretaController;
 use App\Http\Controllers\LibroController;
 use App\Http\Controllers\MultigradoController;
@@ -93,6 +96,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('apoderados/cuentas', [ApoderadoController::class, 'cuentas'])->middleware('permiso:estudiantes.ver');
         Route::delete('apoderados/{vinculo}', [ApoderadoController::class, 'destroy'])->middleware('permiso:estudiantes.editar');
 
+        // Cuenta del propio estudiante (rol Estudiante) para el aula virtual
+        Route::middleware('permiso:estudiantes.editar')->group(function () {
+            Route::post('estudiantes/{estudiante}/cuenta', [CuentaEstudianteController::class, 'store'])->middleware('permiso:usuarios.crear');
+            Route::delete('estudiantes/{estudiante}/cuenta', [CuentaEstudianteController::class, 'destroy'])->middleware('permiso:usuarios.eliminar');
+        });
+
         $crud('colegios', ColegioController::class, 'colegio', 'colegios');
         $crud('cursos', CursoController::class, 'curso', 'cursos', ['asignaciones.ver', 'estudiantes.ver', 'matriculas.ver']);
         $crud('estudiantes', EstudianteController::class, 'estudiante', 'estudiantes', ['matriculas.ver']);
@@ -145,6 +154,30 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/{anotacion}', [AnotacionController::class, 'destroy'])->whereNumber('anotacion');
     });
 
+    // ── Aula virtual por curso: docente (sus cursos), aula.* (todos) y estudiante (su curso, solo lo publicado) ──
+    Route::prefix('aula')->middleware(['permiso:aula.ver,aula.crear,aula.editar,'.Permisos::ENTREGAR_AULA.','.Permisos::DICTAR_CLASES, 'cache.headers:private;no_store'])->group(function () {
+        Route::get('/cursos', [AulaVirtualController::class, 'cursos']);
+        Route::get('/cursos/{curso}/sesiones', [AulaVirtualController::class, 'index'])->whereNumber('curso');
+        Route::post('/cursos/{curso}/sesiones', [AulaVirtualController::class, 'store'])->whereNumber('curso');
+        Route::get('/sesiones/{sesion}', [AulaVirtualController::class, 'show'])->whereNumber('sesion');
+        Route::put('/sesiones/{sesion}', [AulaVirtualController::class, 'update'])->whereNumber('sesion');
+        Route::delete('/sesiones/{sesion}', [AulaVirtualController::class, 'destroy'])->whereNumber('sesion');
+        Route::put('/sesiones/{sesion}/publicar', [AulaVirtualController::class, 'publicar'])->whereNumber('sesion');
+        Route::post('/sesiones/{sesion}/entrega', [AulaVirtualController::class, 'entregar'])->whereNumber('sesion')->middleware('throttle:30,1');
+        Route::put('/entregas/{entrega}', [AulaVirtualController::class, 'retroalimentar'])->whereNumber('entrega');
+    });
+
+    // ── Inspectoría digital: ingresos y salidas autorizados; el docente consulta los de sus cursos ──
+    Route::prefix('inspectoria')->middleware('permiso:inspectoria.ver,inspectoria.crear,'.Permisos::DICTAR_CLASES)->group(function () {
+        Route::get('/catalogos', [InspectoriaController::class, 'catalogos']);
+        Route::get('/', [InspectoriaController::class, 'index']);
+        Route::get('/cursos/{curso}/nomina', [InspectoriaController::class, 'nomina'])->whereNumber('curso');
+        Route::post('/', [InspectoriaController::class, 'store'])->middleware('permiso:inspectoria.crear');
+        Route::put('/{pase}', [InspectoriaController::class, 'update'])->whereNumber('pase')->middleware('permiso:inspectoria.editar');
+        Route::post('/{pase}/regreso', [InspectoriaController::class, 'regreso'])->whereNumber('pase')->middleware('permiso:inspectoria.crear');
+        Route::post('/{pase}/anular', [InspectoriaController::class, 'anular'])->whereNumber('pase')->middleware('permiso:inspectoria.eliminar');
+    });
+
     // ── Educación emocional: plan, sesiones, seguimiento de bienestar (confidencial), protocolo DEC y diagnóstico DIA ──
     Route::prefix('emocional')->group(function () {
         $ver = 'permiso:emocional.ver';
@@ -195,6 +228,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('asistencia')->middleware('permiso:'.Permisos::VER_ASISTENCIA.','.Permisos::DICTAR_CLASES)->group(function () {
         Route::get('/filtros', [AsistenciaMensualController::class, 'filtros']);
         Route::get('/{curso}', [AsistenciaMensualController::class, 'show'])->whereNumber('curso');
+        Route::put('/{curso}', [AsistenciaMensualController::class, 'tomar'])->whereNumber('curso');
+        Route::delete('/{curso}', [AsistenciaMensualController::class, 'quitar'])->whereNumber('curso');
         Route::get('/{curso}/pdf', [AsistenciaMensualController::class, 'pdf'])->whereNumber('curso');
         Route::get('/{curso}/excel', [AsistenciaMensualController::class, 'excel'])->whereNumber('curso');
     });

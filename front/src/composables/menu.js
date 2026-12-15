@@ -16,6 +16,7 @@ export const MENU = [
       { key: 'libro', title: 'Libro de clases', icon: 'fas fa-book', link: '/libros', permiso: ['libros.ver', 'clases.dictar'], desc: 'Asistencia, leccionario, evaluaciones y observaciones en formato físico-digital.' },
       { key: 'asistencia', title: 'Asistencia mensual', icon: 'fas fa-clipboard-user', link: '/asistencia', permiso: ['asistencia.ver', 'clases.dictar'], desc: 'Hoja mensual de asistencia por curso (control de subvenciones), exportable a Excel y PDF.' },
       { key: 'planificador', title: 'Planificador', icon: 'far fa-calendar-days', link: '/planificador', permiso: 'clases.dictar', desc: 'Curso/nivel → asignatura → OA. El OA elegido precarga contenidos, indicadores, inicio, desarrollo y cierre.' },
+      { key: 'aula', title: 'Aula virtual', icon: 'fas fa-laptop-file', link: '/aula', permiso: ['aula.ver', 'aula.crear', 'aula.editar', 'aula.entregar', 'clases.dictar'], desc: 'Sesiones por curso, virtuales o presenciales: videoclase, material, actividad con entrega y retroalimentación.' },
       { key: 'multigrado', title: 'Aula Multigrado', icon: 'fas fa-seedling', link: '/multigrado', permiso: ['multigrado.ver', 'multigrado.crear', 'clases.dictar'], desc: 'Planificación articulada para varios cursos, OA diferenciados, gestión simultánea, recursos, evaluación y Microcentro.' },
       { key: 'curriculum', title: 'Currículum y OA', icon: 'fas fa-bullseye', link: '/curriculum', permiso: 'curriculum.ver', desc: 'Navegación por Parvularia, Básica, Media HC y TP. OA → contenidos → competencias → indicadores → instrumentos, desde un catálogo versionado del Mineduc.' },
       { key: 'notas', title: 'Notas', icon: 'fas fa-table-list', link: '/notas', permiso: ['notas.ver', 'clases.dictar'], desc: 'Planilla de notas por curso y asignatura como en el libro físico: evaluaciones, promedios semestrales y anual.' },
@@ -36,7 +37,7 @@ export const MENU = [
   //   title: 'Gestión',
   //   links: [
   //     { key: 'utp', title: 'Gestión UTP', icon: 'fas fa-chart-line', pendiente: true, desc: 'Alineación curricular, supervisión de planificaciones, cobertura, observación de aula, validación de instrumentos y coordinación PIE.' },
-  //     { key: 'inspectoria', title: 'Inspectoría', icon: 'fas fa-shield-halved', pendiente: true, desc: 'RIE, asistencia, puntualidad, horarios, reemplazos, retiros, PISE, infraestructura, recreos y atención a apoderados.' },
+  //     { key: 'inspectoriaGeneral', title: 'Inspectoría General', icon: 'fas fa-shield-halved', pendiente: true, desc: 'RIE, asistencia, puntualidad, horarios, reemplazos, retiros, PISE, infraestructura, recreos y atención a apoderados.' },
   //     { key: 'convivencia', title: 'Convivencia', icon: 'fas fa-handshake', pendiente: true, desc: 'Plan de gestión, talleres, participación, prevención de violencia y ciberacoso, mediación, protocolos y redes externas.' },
   //     { key: 'protocolos', title: 'Protocolos', icon: 'fas fa-triangle-exclamation', pendiente: true, desc: 'Rutas de actuación compartidas por Inspectoría y Convivencia: hechos, medidas de resguardo, responsables y seguimiento.' },
   //     { key: 'reportes', title: 'Control Tower', icon: 'fas fa-table-cells-large', pendiente: true, desc: 'Vista agregada: cobertura, asistencia, inclusión, convivencia y cumplimiento.' },
@@ -46,6 +47,7 @@ export const MENU = [
     title: 'Operación',
     links: [
       { key: 'rfid', title: 'Asistencia',icon: 'fas fa-tower-broadcast', link: '/rfid', permiso: ['rfid.ver', 'clases.dictar'], desc: 'El evento físico no es la asistencia oficial: el motor propone y los casos inciertos los valida una persona autorizada.' },
+      { key: 'inspectoria', title: 'Inspectoría digital', icon: 'fas fa-shield-halved', link: '/inspectoria', permiso: ['inspectoria.ver', 'inspectoria.crear', 'clases.dictar'], desc: 'Autoriza ingresos fuera de horario y salidas durante la jornada, registrados en el libro de clases, y emite certificados.' },
       { key: 'retiros', title: 'Retiro estudiantes', icon: 'fas fa-door-open', link: '/retiros', permiso: 'matriculas.ver', desc: 'Baja de estudiantes del año escolar (retiro o traslado) con fecha, motivo y trazabilidad.' },
     ],
   },
@@ -76,7 +78,7 @@ export const MODULOS = Object.fromEntries(MENU.flatMap(g => g.links).map(l => [l
 
 /**
  * Grupos con los enlaces que el usuario puede ver; los pendientes los ve todo usuario,
- * salvo los perfiles con `modulos` (el apoderado solo ve inicio, sus hijos y la libreta).
+ * salvo los perfiles con `modulos` (el apoderado solo ve inicio, sus hijos y la libreta; el estudiante, inicio y su aula).
  */
 export function menuVisible (auth) {
   const { modulos } = perfilDe(auth.user)
@@ -131,9 +133,9 @@ const PERFILES = {
     desc: 'RIE, asistencia y puntualidad, horarios, reemplazos, retiros, PISE, planta física, recreos y atención a apoderados.',
     tareas: [
       ['rfid', 'Asistencia y puntualidad', 'Revisa asistencia diaria, atrasos e inasistencias reiteradas.'],
-      ['retiros', 'Retiro de estudiantes', 'Autorización, identidad de quien retira, motivo, hora y trazabilidad.'],
+      ['inspectoria', 'Ingresos y salidas', 'Autorización, identidad de quien retira, motivo, hora y trazabilidad.'],
       ['protocolos', 'Protocolos y RIE', 'Activa rutas de actuación y registra medidas de resguardo.'],
-      ['inspectoria', 'Seguridad y logística', 'Horarios, reemplazos, PISE, infraestructura y turnos.'],
+      ['inspectoria', 'Certificados', 'Alumno regular, asistencia, calificaciones e ingresos y salidas en PDF.'],
     ],
   },
   convivencia: {
@@ -159,6 +161,16 @@ const PERFILES = {
       ['libreta', 'Libreta del estudiante', 'Citaciones, justificaciones, autorizaciones y comunicaciones con el establecimiento.'],
     ],
   },
+  estudiante: {
+    tag: 'Clases, material y actividades de su curso',
+    titulo: 'Mi aula',
+    desc: 'Las clases publicadas por tus docentes, con su material, las actividades por entregar y los comentarios que recibes.',
+    modulos: ['inicio', 'aula'],
+    tareas: [
+      ['aula', 'Mis clases', 'Horario, enlace de la videoclase y material de apoyo de cada sesión.'],
+      ['aula', 'Mis actividades', 'Envía tu respuesta y revisa la retroalimentación del docente.'],
+    ],
+  },
   sostenedor: {
     tag: 'Visión total del establecimiento',
     titulo: 'Control global',
@@ -182,6 +194,7 @@ const PERFIL_DE_ROL = {
   Convivencia: 'convivencia',
   Docente: 'docente',
   Apoderado: 'apoderado',
+  Estudiante: 'estudiante',
 }
 
 /** Perfil de ui3 de un rol de Spatie (para el selector del login). */

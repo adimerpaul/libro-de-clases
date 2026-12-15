@@ -5,7 +5,7 @@
         <h2>Student 360</h2>
         <p>Vista longitudinal de cada estudiante: asistencia y puntualidad, asignaturas y evaluaciones de su curso, trayectoria y apoyos. Los dominios sensibles se muestran solo según perfil.</p>
       </div>
-      <span class="roleBadge"><q-icon name="fas fa-tower-broadcast" size="11px" class="q-mr-xs" />Asistencia RFID · propuesta</span>
+      <span class="roleBadge"><q-icon name="fas fa-tower-broadcast" size="11px" class="q-mr-xs" />Asistencia · propuesta</span>
     </div>
 
     <!-- Filtros en una fila -->
@@ -175,7 +175,7 @@
 
       <div class="nota">
         <q-icon name="fas fa-circle-info" size="12px" />
-        Asistencia calculada desde las marcas RFID (día lectivo = día hábil con marcas en el curso). Es una propuesta; la asistencia oficial la valida una persona autorizada.
+        Asistencia calculada desde las marcas de acceso (día lectivo = día hábil con marcas en el curso). Es una propuesta; la asistencia oficial la valida una persona autorizada.
       </div>
     </div>
   </q-page>

@@ -6,6 +6,7 @@ use App\Models\Concerns\DelColegio;
 use App\Support\Pie;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use OwenIt\Auditing\Auditable as AuditableTrait;
@@ -44,6 +45,9 @@ class Estudiante extends Model implements Auditable
             $e->alertasBienestar()->get()->each->delete();
             $e->diagnosticosSocioemocionales()->get()->each->delete();
             Anotacion::where('estudiante_id', $e->id)->get()->each->delete();
+            AsistenciaDiaria::where('estudiante_id', $e->id)->get()->each->delete();
+            PaseInspectoria::where('estudiante_id', $e->id)->get()->each->delete();
+            AulaEntrega::where('estudiante_id', $e->id)->get()->each->delete();
         });
     }
 
@@ -64,6 +68,12 @@ class Estudiante extends Model implements Auditable
     public function matriculas(): HasMany
     {
         return $this->hasMany(Matricula::class);
+    }
+
+    /** Cuenta propia del estudiante (rol Estudiante) para el aula virtual. */
+    public function cuenta(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /** Cuentas de apoderado/tutor que pueden ver al estudiante en el portal de familia. */

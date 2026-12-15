@@ -12,8 +12,12 @@
           v-if="actual?.pestana === 'ANOTAC.' && (proxy.$auth.hasPermission('anotaciones.crear') || proxy.$auth.hasPermission('clases.dictar'))"
           no-caps unelevated class="btnPrimary" icon="fas fa-plus" label="Nueva anotación" :to="`/anotaciones?curso=${route.params.id}&nueva=1`"
         />
+        <q-btn
+          v-if="proxy.$auth.hasPermission(['aula.ver', 'aula.crear', 'aula.editar', 'clases.dictar'])" no-caps outline color="primary"
+          icon="fas fa-laptop-file" label="Aula virtual" :to="{ path: '/aula', query: { curso: route.params.id, anio: curso?.anio } }"
+        />
         <q-btn no-caps outline color="primary" icon="fas fa-rotate" label="Actualizar libro" :loading="actualizando" :disable="!curso" @click="cargar(true)">
-          <q-tooltip>Vuelve a compilar el libro con lo último registrado (asistencia RFID, leccionario, notas…)</q-tooltip>
+          <q-tooltip>Vuelve a compilar el libro con lo último registrado (asistencia, leccionario, notas…)</q-tooltip>
         </q-btn>
         <q-btn-dropdown no-caps outline color="negative" icon="fas fa-file-pdf" label="Exportar PDF" :loading="exportando" :disable="!curso">
           <q-list dense class="menuExportar">
@@ -500,7 +504,7 @@ const pestanas = computed(() => {
 
 // Reportes por pestaña del menú "Exportar PDF": nómina + cada pestaña que trae el libro (con sus secciones sin pestaña)
 const ICONOS_REPORTE = { asistencia: 'fas fa-calendar-check', leccionario: 'fas fa-chalkboard', planificaciones: 'fas fa-list-check',
-  notas: 'fas fa-star-half-stroke', pie: 'fas fa-puzzle-piece', socioemocional: 'fas fa-heart', entrevistas: 'fas fa-comments', anotaciones: 'fas fa-pen-to-square' }
+  notas: 'fas fa-star-half-stroke', pie: 'fas fa-puzzle-piece', socioemocional: 'fas fa-heart', entrevistas: 'fas fa-comments', anotaciones: 'fas fa-pen-to-square', inspectoria: 'fas fa-shield-halved' }
 const reportes = computed(() => [
   { clave: 'nomina', titulo: 'Identificación y nómina del curso', icono: 'fas fa-users' },
   ...(curso.value?.secciones || []).filter(s => s.pestana)
@@ -512,6 +516,7 @@ const TIPOS_CERTIFICADO = [
   { value: 'alumno_regular', label: 'Certificado de alumno regular' },
   { value: 'asistencia', label: 'Certificado de asistencia' },
   { value: 'notas', label: 'Certificado de calificaciones (parciales del año)' },
+  { value: 'inspectoria', label: 'Certificado de ingresos y salidas' },
 ]
 const certificados = ref({ abierto: false, tipo: 'alumno_regular', estudiantes: [] })
 const opcionesEstudiantes = computed(() => (curso.value?.matriculas || []).map(m => ({

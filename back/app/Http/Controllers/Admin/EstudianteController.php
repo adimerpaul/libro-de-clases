@@ -26,6 +26,7 @@ class EstudianteController extends Controller
 
         $estudiantes = Estudiante::with([
             'colegio:id,rbd,nombre',
+            'cuenta:id,name,email',
             'matriculas' => fn ($q) => $delAnio($q)->with('curso')->orderByRaw("estado = 'activa' desc"),
             'vinculos' => fn ($q) => $conCuenta($q)->with('user:id,name,email,run,telefono'),
         ])
@@ -86,7 +87,7 @@ class EstudianteController extends Controller
     {
         $matricula = $e->matriculas->first();
 
-        return $e->makeHidden(['matriculas', 'vinculos', 'colegio'])->toArray() + [
+        return $e->makeHidden(['matriculas', 'vinculos', 'colegio', 'cuenta', 'user_id'])->toArray() + [
             'colegio' => $e->relationLoaded('colegio') && $e->colegio ? $e->colegio->only('id', 'rbd', 'nombre') : null,
             // Cuentas con acceso al portal de familia (se cargan solo en el listado)
             'cuentas' => $e->relationLoaded('vinculos') ? $e->vinculos->map(fn ($v) => [
@@ -94,6 +95,8 @@ class EstudianteController extends Controller
                 'parentesco' => $v->parentesco,
                 'user' => $v->user->only('id', 'name', 'email', 'run', 'telefono'),
             ])->values() : [],
+            // Cuenta del propio estudiante para el aula virtual
+            'cuenta_aula' => $e->cuenta?->only('id', 'name', 'email'),
             'matricula' => $matricula ? [
                 'id' => $matricula->id,
                 'estado' => $matricula->estado,

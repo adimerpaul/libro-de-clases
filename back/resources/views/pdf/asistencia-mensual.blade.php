@@ -5,6 +5,13 @@
     $r = $hoja['resumen'];
     // Al menos 30 filas por hoja, como el libro (las vacías quedan para completar a mano)
     $vacias = max(0, 30 - count($hoja['filas']));
+    // (con curvas en vez de arcos: dompdf deforma los arcos del SVG)
+    // Presente = isotipo de Liber (casilla con check), igual que front/src/components/LiberLogo.vue
+    $marca = '<img class="marca" src="data:image/svg+xml;base64,'.base64_encode(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+        .'<path d="M37 13 L18 13 C12.5 13 8 17.5 8 23 L8 46 C8 51.5 12.5 56 18 56 L40 56 C45.5 56 50 51.5 50 46 L50 33" fill="none" stroke="#0b2440" stroke-width="7" stroke-linecap="round"/>'
+        .'<path d="M19 31 L30 42 L56 10" fill="none" stroke="#e4522b" stroke-width="8.5"/></svg>'
+    ).'">';
 @endphp
 <!doctype html>
 <html lang="es">
@@ -33,6 +40,7 @@
     .g .atr { background: #fff1d6; font-weight: bold }
     .g .tot { background: #eef4fa; font-weight: bold }
     .g tr.pie td { background: #eef4fa; font-weight: bold }
+    .marca { width: 8px; height: 8px; vertical-align: middle }
     .g .ret { color: #8a8a8a }
     .nota { margin-top: 6px; font-size: 7px; color: #4b6476 }
     .firmas { width: 100%; margin-top: 26px }
@@ -96,7 +104,7 @@
                 <td>{{ AsistenciaMensual::run($f['run']) }}</td>
                 <td>{{ $fecha($f['fecha_nacimiento']) }}</td>
                 @foreach ($f['celdas'] as $i => $v)
-                    <td class="{{ $v === 'A' ? 'aus' : ($v === 'T' ? 'atr' : ($dias[$i]['finde'] ? 'fin' : '')) }}">{{ AsistenciaMensual::simbolo($v) }}</td>
+                    <td class="{{ $v === 'A' ? 'aus' : ($v === 'T' ? 'atr' : ($dias[$i]['finde'] ? 'fin' : '')) }}">@if ($v === 'P'){!! $marca !!}@else{{ AsistenciaMensual::simbolo($v) }}@endif</td>
                 @endforeach
                 <td class="tot">{{ $f['asist'] }}</td>
                 <td class="tot">{{ $f['inasist'] ?: '-' }}</td>
@@ -130,8 +138,8 @@
 <div class="nota">
     Días lectivos: <b>{{ $r['lectivos'] }}</b> · Asistencia del mes: <b>{{ $r['porcentaje'] === null ? '—' : str_replace('.', ',', $r['porcentaje']).' %' }}</b>
     · Asistencia media diaria: <b>{{ $r['promedio_diario'] === null ? '—' : str_replace('.', ',', $r['promedio_diario']) }}</b><br>
-    Simbología: • presente · T presente con atraso · <span style="color:#bd1f2d; font-weight: bold">X</span> ausente · gris = sábado/domingo · en blanco = día sin clases o sin matrícula.
-    Asistencia según las marcas de los lectores RFID (primera entrada de cada día hábil): es la propuesta del motor; la asistencia oficial la valida el establecimiento.
+    Simbología: {!! $marca !!} presente · T presente con atraso · <span style="color:#bd1f2d; font-weight: bold">X</span> ausente · gris = sábado/domingo · en blanco = día sin clases o sin matrícula.
+    Asistencia tomada por el curso; en los días sin lista, según las marcas de los lectores de acceso (primera entrada del día). La asistencia oficial la valida el establecimiento.
 </div>
 
 <table class="firmas">
