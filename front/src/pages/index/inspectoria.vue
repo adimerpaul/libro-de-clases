@@ -115,19 +115,7 @@
     <!-- Certificados -->
     <div v-else class="card certificados">
       <div class="formTitle">Emitir certificados</div>
-      <p class="subtle">Un solo PDF con una hoja por estudiante, con espacio para la firma y timbre de Dirección.</p>
-      <q-option-group v-model="cert.tipo" :options="catalogos.certificados || []" type="radio" class="q-mb-md" />
-      <div class="formGrid">
-        <q-select v-model="cert.curso_id" :options="opcionesCurso" emit-value map-options label="Curso" outlined dense @update:model-value="cursoCertificado" />
-        <q-select
-          v-model="cert.estudiantes" :options="nominaCert" option-value="id" :option-label="etiquetaEstudiante" emit-value map-options multiple use-chips
-          label="Estudiantes (vacío = todos los activos)" outlined dense :disable="!cert.curso_id" :loading="cargandoCert"
-        />
-      </div>
-      <q-btn
-        no-caps unelevated class="btnPrimary q-mt-md" icon="fas fa-file-pdf" label="Generar PDF"
-        :disable="!cert.curso_id || !cert.tipo" :loading="generando" @click="generar"
-      />
+      <CertificadosEstudiante />
     </div>
 
     <!-- Autorizar / corregir -->
@@ -222,6 +210,7 @@ import { mensajeError } from '../../composables/useCrud'
 import { formatoRun } from '../../composables/formato'
 import { iso, fechaCl } from '../../composables/fechas'
 import MenuAcciones from '../../components/MenuAcciones.vue'
+import CertificadosEstudiante from '../../components/CertificadosEstudiante.vue'
 
 definePage({ meta: { title: 'Inspectoría digital', permiso: ['inspectoria.ver', 'inspectoria.crear', 'clases.dictar'] } })
 
@@ -383,46 +372,6 @@ function confirmarAccion () {
     })
     .catch(avisarError)
     .finally(() => { guardando.value = false })
-}
-
-// ── Certificados (los arma el libro: GET libros/{curso}/certificados) ──
-const cert = ref({ tipo: 'alumno_regular', curso_id: null, estudiantes: [] })
-const nominaCert = ref([])
-const cargandoCert = ref(false)
-const generando = ref(false)
-
-function cursoCertificado (id) {
-  cert.value.estudiantes = []
-  nominaCert.value = []
-  if (!id) return
-  cargandoCert.value = true
-  proxy.$axios.get(`inspectoria/cursos/${id}/nomina`, { params: { todas: 1 } })
-    .then(res => { if (cert.value.curso_id === id) nominaCert.value = res.data })
-    .catch(avisarError)
-    .finally(() => { cargandoCert.value = false })
-}
-
-function generar () {
-  const { tipo, curso_id: curso, estudiantes } = cert.value
-  generando.value = true
-  proxy.$axios.get(`libros/${curso}/certificados`, { params: { tipo, estudiantes: estudiantes || [] }, responseType: 'blob' })
-    .then(res => {
-      const url = URL.createObjectURL(res.data)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `certificados-${tipo}-${cursos.value.find(c => c.id === curso)?.nombre || curso}.pdf`
-        .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, '-')
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    })
-    .catch(async err => {
-      // Con responseType blob el error también llega como blob
-      if (err.response?.data instanceof Blob) {
-        try { err.response.data = JSON.parse(await err.response.data.text()) } catch { err.response.data = null }
-      }
-      avisarError(err)
-    })
-    .finally(() => { generando.value = false })
 }
 
 onMounted(() => {

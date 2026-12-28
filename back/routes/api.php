@@ -19,6 +19,7 @@ use App\Http\Controllers\Asistencia\RfidController;
 use App\Http\Controllers\AulaVirtualController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Biblioteca\BibliotecaController;
+use App\Http\Controllers\CertificadoController;
 use App\Http\Controllers\Curriculo\CatalogoController as OaCatalogoController;
 use App\Http\Controllers\Docente\CurriculoController;
 use App\Http\Controllers\Docente\InstrumentoController;
@@ -126,8 +127,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [LibroController::class, 'index']);
         Route::get('/{curso}', [LibroController::class, 'show'])->whereNumber('curso');
         Route::get('/{curso}/pdf', [LibroController::class, 'pdf'])->whereNumber('curso');
-        Route::get('/{curso}/certificados', [LibroController::class, 'certificados'])->whereNumber('curso');
+        Route::get('/{curso}/certificados', [CertificadoController::class, 'estudiantes'])->whereNumber('curso');
         Route::get('/verificar/{hash}', [LibroController::class, 'verificar'])->where('hash', '[a-f0-9]{64}');
+    });
+
+    // ── Certificados y constancias en PDF: cada documento exige además su permiso (App\Support\Certificados) ──
+    Route::prefix('certificados')->middleware('permiso:'.Permisos::VER_LIBROS.','.Permisos::DICTAR_CLASES.',pie.ver,emocional.ver,anotaciones.ver,docentes.ver')->group(function () {
+        Route::get('/catalogos', [CertificadoController::class, 'catalogos']);
+        Route::get('/cursos/{curso}/nomina', [CertificadoController::class, 'nomina'])->whereNumber('curso');
+        Route::get('/cursos/{curso}', [CertificadoController::class, 'estudiantes'])->whereNumber('curso');
+        Route::get('/funcionarios/{usuario}', [CertificadoController::class, 'funcionario'])->whereNumber('usuario');
     });
 
     // ── Portal de familia: el apoderado solo ve a los estudiantes vinculados a su cuenta ──

@@ -127,9 +127,10 @@ it('el docente solo consulta sus cursos y sin el documento de quien retira', fun
 
 it('inspectoría emite los certificados del curso, también el de ingresos y salidas', function () {
     $this->actingAs($this->inspector, 'sanctum')->postJson('/api/inspectoria', salida())->assertCreated();
-    $tipos = $this->getJson('/api/inspectoria/catalogos')->assertOk()->json('certificados.*.value');
+    $tipos = $this->getJson('/api/certificados/catalogos')->assertOk()->json('tipos.*.value');
     expect($tipos)->toContain('alumno_regular', 'asistencia', 'notas', 'inspectoria');
-    foreach ($tipos as $tipo) {
+    // La concentración exige notas y la constancia de retiro, un retiro: ver CertificadosTest
+    foreach (array_diff($tipos, ['concentracion', 'retiro']) as $tipo) {
         $this->get("/api/libros/{$this->curso->id}/certificados?tipo={$tipo}&estudiantes[]={$this->ana->id}")
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }

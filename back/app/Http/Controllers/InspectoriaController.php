@@ -38,20 +38,19 @@ class InspectoriaController extends Controller
             ->visiblesPara($request->user(), self::VER)->with('colegio:id,nombre')->get(['id', 'nivel', 'letra', 'anio', 'colegio_id']);
 
         return Inspectoria::catalogos() + [
-            'certificados' => array_map(fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys(LibroController::CERTIFICADOS), LibroController::CERTIFICADOS),
             'cursos' => Curso::ordenar($cursos)
                 ->map(fn (Curso $c) => ['id' => $c->id, 'nombre' => $c->nombre, 'colegio_id' => $c->colegio_id, 'colegio' => $c->colegio?->nombre])->values(),
         ];
     }
 
-    /** Nómina para los formularios: activa o, para certificados, completa (?todas=1). El apoderado, solo para quien autoriza o corrige. */
+    /** Nómina para los formularios: activa. El apoderado, solo para quien autoriza o corrige. */
     public function nomina(Request $request, Curso $curso)
     {
         $user = $request->user();
         $gestiona = $user->tienePermiso(self::CREAR) || $user->tienePermiso(self::EDITAR);
         abort_unless($gestiona || Curso::visiblesPara($user, self::VER)->whereKey($curso->id)->exists(), 403, 'Solo puedes consultar tus cursos.');
 
-        return $curso->matriculas()->when(! $request->boolean('todas'), fn ($q) => $q->activas())
+        return $curso->matriculas()->activas()
             ->with('estudiante:id,run,nombres,apellido_paterno,apellido_materno,apoderado_nombre,apoderado_run,apoderado_telefono')
             ->orderBy('numero_lista')->get()->filter(fn (Matricula $m) => $m->estudiante)
             ->map(fn (Matricula $m) => [

@@ -1,0 +1,1 @@
+import{P as e}from"./use-router-link-CRQ5d35G.js";import{i as t,n,r}from"./QTabs-6uLIt_Oz.js";var i=e({name:`QTab`,props:t,emits:r,setup(e,{slots:t,emit:r}){let{renderTab:i}=n(e,t,r);return()=>i(`div`)}});export{i as t};

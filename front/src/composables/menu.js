@@ -48,6 +48,7 @@ export const MENU = [
     links: [
       { key: 'rfid', title: 'Asistencia',icon: 'fas fa-tower-broadcast', link: '/rfid', permiso: ['rfid.ver', 'clases.dictar'], desc: 'El evento físico no es la asistencia oficial: el motor propone y los casos inciertos los valida una persona autorizada.' },
       { key: 'inspectoria', title: 'Inspectoría digital', icon: 'fas fa-shield-halved', link: '/inspectoria', permiso: ['inspectoria.ver', 'inspectoria.crear', 'clases.dictar'], desc: 'Autoriza ingresos fuera de horario y salidas durante la jornada, registrados en el libro de clases, y emite certificados.' },
+      { key: 'certificados', title: 'Certificados', icon: 'fas fa-stamp', link: '/certificados', permiso: ['libros.ver', 'clases.dictar', 'pie.ver', 'emocional.ver', 'anotaciones.ver', 'docentes.ver'], desc: 'Certificados, constancias e informes de estudiantes y docentes en PDF: matrícula, notas, asistencia, PIE, convivencia y carga horaria.' },
       { key: 'retiros', title: 'Retiro estudiantes', icon: 'fas fa-door-open', link: '/retiros', permiso: 'matriculas.ver', desc: 'Baja de estudiantes del año escolar (retiro o traslado) con fecha, motivo y trazabilidad.' },
     ],
   },
@@ -135,7 +136,7 @@ const PERFILES = {
       ['rfid', 'Asistencia y puntualidad', 'Revisa asistencia diaria, atrasos e inasistencias reiteradas.'],
       ['inspectoria', 'Ingresos y salidas', 'Autorización, identidad de quien retira, motivo, hora y trazabilidad.'],
       ['protocolos', 'Protocolos y RIE', 'Activa rutas de actuación y registra medidas de resguardo.'],
-      ['inspectoria', 'Certificados', 'Alumno regular, asistencia, calificaciones e ingresos y salidas en PDF.'],
+      ['certificados', 'Certificados', 'Alumno regular, asistencia, calificaciones e ingresos y salidas en PDF.'],
     ],
   },
   convivencia: {

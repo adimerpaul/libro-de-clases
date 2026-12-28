@@ -4,12 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Curso;
 use App\Models\LibroRespaldo;
-use App\Models\PaseInspectoria;
 use App\Support\ColegioActual;
 use App\Support\LibroCurso;
 use App\Support\Permisos;
-use App\Support\PlanillaNotas;
-use App\Support\Student360;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -149,61 +146,6 @@ class LibroController extends Controller
 
         return $grupo;
     }
-
-    /**
-     * Certificados por estudiante en un solo PDF (una hoja cada uno), firmados por Dirección:
-     * alumno regular, asistencia o calificaciones. ?estudiantes[]=ID (vacío = matrícula activa).
-     */
-    public function certificados(Request $request, int $curso)
-    {
-        $datos = $request->validate([
-            'tipo' => 'required|in:'.implode(',', array_keys(self::CERTIFICADOS)),
-            'estudiantes' => 'nullable|array',
-            'estudiantes.*' => 'integer',
-        ]);
-        set_time_limit(180);
-
-        $curso = $this->cargar($request, $curso);
-        $matriculas = $curso->matriculas->filter(fn ($m) => empty($datos['estudiantes'])
-            ? $m->estado === 'activa'
-            : in_array($m->estudiante_id, $datos['estudiantes'], false))->values();
-        abort_if($matriculas->isEmpty(), 422, 'Selecciona al menos un estudiante del curso.');
-
-        $tipo = $datos['tipo'];
-        $asistencia = $tipo === 'asistencia' ? Student360::asistencia($matriculas, $curso->anio) : [];
-        $pases = $tipo === 'inspectoria'
-            ? PaseInspectoria::vigentes()->where('curso_id', $curso->id)->whereIn('estudiante_id', $matriculas->pluck('estudiante_id'))
-                ->orderBy('fecha')->orderBy('hora')->get()->groupBy('estudiante_id')
-            : collect();
-        $planillas = $tipo === 'notas' ? PlanillaNotas::delCurso($curso->id) : collect();
-        $firmas = (new LibroCurso($curso, $request->user()))->firmas([]);
-
-        $contenido = Pdf::loadView('pdf.certificados', [
-            'tipo' => $tipo,
-            'tituloCertificado' => self::CERTIFICADOS[$tipo],
-            'curso' => $curso,
-            'matriculas' => $matriculas,
-            'asistencia' => $asistencia,
-            'planillas' => $planillas,
-            'pases' => $pases,
-            'director' => $firmas['firmantes'][2]['nombre'] ?? null,
-            'establecimiento' => ColegioActual::establecimiento($curso->colegio),
-            'fecha' => now(),
-            'usuario' => $request->user()->name,
-        ])->setPaper('letter', 'portrait')->setOption('isFontSubsettingEnabled', true)->output();
-
-        return response($contenido, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.Str::slug("certificados {$tipo} {$curso->nombre} {$curso->anio}").'.pdf"',
-        ]);
-    }
-
-    public const CERTIFICADOS = [
-        'alumno_regular' => 'Certificado de alumno regular',
-        'asistencia' => 'Certificado de asistencia',
-        'notas' => 'Certificado de calificaciones',
-        'inspectoria' => 'Certificado de ingresos y salidas',
-    ];
 
     private function renderPdf(Request $request, Curso $curso, array $secciones, array $firmas, ?LibroRespaldo $respaldo, ?string $reporte = null): string
     {

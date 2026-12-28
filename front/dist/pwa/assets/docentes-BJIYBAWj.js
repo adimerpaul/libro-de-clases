@@ -1,0 +1,1 @@
+import{P as e,c as t}from"./runtime-core.esm-bundler-CMkITF1c.js";import{t as n}from"./UsuariosAdmin-DXSY23Fl.js";var r={__name:`docentes`,setup(r){return(r,i)=>(e(),t(n,{"solo-docentes":``}))}};export{r as default};

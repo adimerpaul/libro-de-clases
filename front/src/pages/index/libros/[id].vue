@@ -35,11 +35,11 @@
               <q-item-section>{{ r.titulo }}</q-item-section>
             </q-item>
             <q-separator />
-            <q-item clickable v-close-popup @click="abrirCertificados">
+            <q-item clickable v-close-popup @click="certificados = true">
               <q-item-section avatar><q-icon name="fas fa-stamp" color="primary" /></q-item-section>
               <q-item-section>
                 <q-item-label>Certificados por estudiante…</q-item-label>
-                <q-item-label caption>Alumno regular, asistencia o calificaciones</q-item-label>
+                <q-item-label caption>Alumno regular, matrícula, asistencia, notas, informes…</q-item-label>
               </q-item-section>
             </q-item>
           </q-list>
@@ -316,24 +316,15 @@
     </div>
 
     <!-- Certificados por estudiante (un PDF con una hoja por estudiante) -->
-    <q-dialog v-model="certificados.abierto">
+    <q-dialog v-model="certificados">
       <q-card class="formCard">
         <q-card-section class="row items-center">
           <div class="formTitle col">Certificados · {{ curso?.nombre }} {{ curso?.anio }}</div>
           <q-btn flat round dense icon="fas fa-xmark" v-close-popup />
         </q-card-section>
-        <q-card-section class="q-pt-none q-gutter-md">
-          <q-option-group v-model="certificados.tipo" :options="TIPOS_CERTIFICADO" type="radio" />
-          <q-select
-            v-model="certificados.estudiantes" :options="opcionesEstudiantes" emit-value map-options multiple use-chips
-            outlined dense label="Estudiantes" hint="Vacío = todos los estudiantes con matrícula activa"
-          />
-          <div class="text-caption text-grey-7">Se genera un solo PDF con un certificado por estudiante, con la firma de Dirección.</div>
+        <q-card-section class="q-pt-none">
+          <CertificadosEstudiante :curso-id="curso.id" @generado="certificados = false" />
         </q-card-section>
-        <q-card-actions align="right">
-          <q-btn flat no-caps label="Cancelar" v-close-popup />
-          <q-btn unelevated no-caps class="btnPrimary" icon="fas fa-file-pdf" label="Generar PDF" :loading="exportando" @click="generarCertificados" />
-        </q-card-actions>
       </q-card>
     </q-dialog>
 
@@ -380,6 +371,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, getCurrentInstance } from 'vue'
+import CertificadosEstudiante from '../../../components/CertificadosEstudiante.vue'
 import { useRoute } from 'vue-router'
 import { mensajeError } from '../../../composables/useCrud'
 import { formatoRun } from '../../../composables/formato'
@@ -512,25 +504,7 @@ const reportes = computed(() => [
 ])
 
 // Certificados por estudiante
-const TIPOS_CERTIFICADO = [
-  { value: 'alumno_regular', label: 'Certificado de alumno regular' },
-  { value: 'asistencia', label: 'Certificado de asistencia' },
-  { value: 'notas', label: 'Certificado de calificaciones (parciales del año)' },
-  { value: 'inspectoria', label: 'Certificado de ingresos y salidas' },
-]
-const certificados = ref({ abierto: false, tipo: 'alumno_regular', estudiantes: [] })
-const opcionesEstudiantes = computed(() => (curso.value?.matriculas || []).map(m => ({
-  value: m.estudiante_id,
-  label: `${m.numero_lista}. ${m.estudiante.apellido_paterno} ${m.estudiante.apellido_materno || ''}, ${m.estudiante.nombres}${m.estado !== 'activa' ? ` (${estadoTxt[m.estado].toLowerCase()})` : ''}`,
-})))
-function abrirCertificados () {
-  certificados.value = { abierto: true, tipo: certificados.value.tipo, estudiantes: [] }
-}
-function generarCertificados () {
-  const { tipo, estudiantes } = certificados.value
-  descargar(`libros/${route.params.id}/certificados`, { tipo, estudiantes }, `certificados-${tipo}`)
-    .then(ok => { if (ok) certificados.value.abierto = false })
-}
+const certificados = ref(false)
 
 // El PDF lo arma Laravel (DomPDF); se pide como blob porque la ruta exige el token
 const exportando = ref(false)
